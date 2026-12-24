@@ -3,9 +3,8 @@
 Native Linux audio control application written in Rust with GPUI. Swara is
 inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
 
-> Status: Phase 2. The GPUI UI mockup is implemented and driven by the
-> in-memory mock backend. Real PipeWire/PulseAudio integration lands in
-> Phase 3.
+> Status: Phase 3. The GPUI UI is backed by a pure-Rust PulseAudio
+> protocol client over `pipewire-pulse` for device and stream control.
 
 ## Goals
 
@@ -48,8 +47,9 @@ sudo apt-get install -y \
   libfreetype6-dev libvulkan-dev libegl1-mesa-dev pkg-config
 ```
 
-- PipeWire and the `pipewire-pulse` compatibility server are required once
-  Phase 3 replaces the mock backend.
+- PipeWire and the `pipewire-pulse` compatibility server. On systems using
+  user services, confirm both are active (`systemctl --user status pipewire
+  pipewire-pulse`).
 
 ## Build and Run
 
@@ -58,11 +58,14 @@ cargo build
 cargo run
 ```
 
-`cargo run` opens the Swara GPUI window. Phase 2 uses the in-memory mock
-backend: sliders, mute toggles, default device selection, stream routing, and
-the accent picker update mock state only and reset when the app exits. Press
-`Ctrl+Q` to quit. The app is added as a desktop entry for Caelestia Shell /
-Hyprland in Phase 5.
+`cargo run` opens the Swara GPUI window and connects to the real audio server
+through `pipewire-pulse`. It lists output devices, input devices, and playback
+streams, and applies volume, mute, default-device, and stream-routing changes
+directly to PipeWire/PulseAudio. If the connection fails, the error banner
+shows a **Retry** action that reconnects and reloads the snapshot. Real-time
+device and stream change notifications are not implemented yet (Phase 4).
+Press `Ctrl+Q` to quit. The app is added as a desktop entry for Caelestia Shell
+/ Hyprland in Phase 5.
 
 ## Development Checks
 
@@ -82,11 +85,13 @@ cargo build --workspace --locked
   listed in [Prerequisites](#prerequisites), then rerun `cargo build`.
 - **Window fails to open:** confirm `WAYLAND_DISPLAY` or `DISPLAY` is set and
   the Vulkan driver works (`vulkaninfo --summary`).
-- **Audio controls only change the preview:** expected in Phase 2. The UI
-  updates the in-memory mock backend, not PipeWire, until Phase 3 lands.
-- **No audio devices listed:** once the real backend lands, confirm PipeWire
-  and `pipewire-pulse` are running
-  (`systemctl --user status pipewire pipewire-pulse`).
+- **Audio backend unavailable:** confirm PipeWire and `pipewire-pulse` are
+  running (`systemctl --user status pipewire pipewire-pulse`) and that
+  `PULSE_SERVER` or `XDG_RUNTIME_DIR` points at the active PulseAudio socket.
+  Start the server, then press **Retry** in the error banner.
+- **No audio devices listed:** confirm `pactl info` and `pactl list short
+  sinks` succeed in the same environment where Swara runs. Press **Retry**
+  after devices are added; hotplug events are not yet live (Phase 4).
 
 ## Contributing
 

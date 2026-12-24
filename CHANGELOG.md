@@ -11,10 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Phase 2 GPUI desktop UI with sidebar navigation for Playback, Recording,
   Devices, and Settings tabs.
+- Pure-Rust PulseAudio protocol backend over `pipewire-pulse`: enumerates
+  sinks, sources, and playback streams; sets device and stream volume/mute;
+  changes default devices; moves streams between outputs.
+- Retry action in the audio error banner that reconnects and reloads the
+  device/stream snapshot.
 - Custom volume sliders with drag handling, mute toggles, default output
   selection, per-stream routing chips, and accent color picker.
-- `AudioState` store that wraps `AudioBackend`, loads snapshots, refreshes
-  after mutations, and records backend errors for display.
+- `AudioState` store that wraps `AudioBackend`, loads snapshots, applies
+  successful mutations locally, and records backend errors for display.
 - SVG icon assets compiled into the binary through GPUI's `AssetSource`.
 - Audio domain models: `AudioDevice`, `AudioStream`, `DeviceKind`, and volume validation.
 - `AudioBackend` trait and a deterministic in-memory `MockBackend` with unit tests.
@@ -27,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `cargo run` now launches the GPUI window instead of the Phase 1 CLI demo.
+- `cargo run` now launches the GPUI window and uses the real PulseAudio
+  protocol backend instead of the in-memory mock.
+- Successful `AudioState` mutations update local state directly without
+  reloading the full snapshot, clearing stale errors on success.
+- The sidebar connection card now shows the PipeWire/PulseAudio protocol
+  status instead of the Phase 2 UI preview label.
 - Added `gpui` and `gpui_platform` dependencies with Linux Wayland/X11 support.
 - CI installs the Linux development libraries required to build GPUI.

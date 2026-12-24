@@ -25,7 +25,7 @@ Requirements:
 - Stable Rust toolchain via [rustup](https://rustup.rs) with `rustfmt` and `clippy`.
 - GPUI development libraries (see the Debian/Ubuntu package list in
   [README.md](README.md#prerequisites)).
-- PipeWire and `pipewire-pulse` once the real audio backend lands in Phase 3.
+- PipeWire and `pipewire-pulse` running for the default user session.
 
 Clone the repository and build:
 
@@ -36,8 +36,10 @@ cargo build
 cargo run
 ```
 
-`cargo run` opens the GPUI UI against the in-memory mock backend. UI changes
-reset when the app exits; system audio is not modified until Phase 3.
+`cargo run` opens the GPUI UI against the PulseAudio protocol backend over
+`pipewire-pulse`. Volume, mute, default-device, and stream-routing changes
+affect the running audio server. Mock data remains available only to unit
+tests, not to the app.
 
 ## Workflow
 
