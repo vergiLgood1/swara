@@ -1,43 +1,110 @@
-# Swara
+<p align="center">
+  <img src="assets/swara.svg" alt="Swara logo" width="112" height="112" />
+</p>
 
-Native Linux audio control application written in Rust with GPUI. Swara is
-inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
+<h1 align="center">Swara</h1>
 
-> Status: Phase 5. The GPUI UI is backed by a pure-Rust PulseAudio
-> protocol client over `pipewire-pulse`, with background workers, live device,
-> stream, and routing updates, keyboard shortcuts, and desktop integration.
+<p align="center">
+  <strong>Native Linux audio control for PipeWire, Caelestia Shell, and Hyprland.</strong>
+</p>
 
-## Goals
+<p align="center">
+  <a href="https://github.com/vergiLgood1/swara/actions/workflows/ci.yml">
+    <img alt="CI status" src="https://github.com/vergiLgood1/swara/actions/workflows/ci.yml/badge.svg?branch=main" />
+  </a>
+  <a href="https://github.com/vergiLgood1/swara/actions/workflows/release.yml">
+    <img alt="Release workflow" src="https://github.com/vergiLgood1/swara/actions/workflows/release.yml/badge.svg" />
+  </a>
+  <a href="https://github.com/vergiLgood1/swara/releases/latest">
+    <img alt="Latest release" src="https://img.shields.io/github/v/release/vergiLgood1/swara?style=flat-square" />
+  </a>
+  <a href="LICENSE-MIT">
+    <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square" />
+  </a>
+  <img alt="Rust 1.85+" src="https://img.shields.io/badge/rust-1.85%2B-orange?style=flat-square" />
+  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-blue?style=flat-square" />
+</p>
 
-- Manage output and input audio devices.
-- Control volume and mute state per device and per application stream.
-- Route application streams to a different output device.
-- Reflect device and stream changes in real time.
-- Keep the interface lightweight, modern, and consistent with Caelestia Shell.
+<p align="center">
+  <img src="assets/screenshots/playback.png" alt="Swara Playback tab showing output devices and an application stream" width="100%" />
+</p>
 
-## Planned Stack
+Swara is a native Linux audio control application written in Rust with GPUI.
+Inspired by `pavucontrol`, it provides a focused mixer for PipeWire's PulseAudio
+compatibility server (`pipewire-pulse`) with a lightweight interface designed to
+sit alongside Caelestia Shell and Hyprland.
 
-| Layer            | Technology                                  |
-| ---------------- | ------------------------------------------- |
-| Language         | Rust                                        |
-| UI               | GPUI                                        |
-| Audio server     | PipeWire                                    |
-| Audio interface  | PulseAudio protocol via `pipewire-pulse`    |
-| Async runtime    | GPUI executor, std threads, `async-channel`  |
-| Serialization    | Serde                                       |
-| Logging          | tracing                                     |
-| Build            | Cargo                                       |
+## Features
 
-## Documentation
+- **Playback mixer** — control output device volume, mute state, the default
+  output device, and per-application stream volume, mute, and routing.
+- **Recording controls** — adjust input device volume and mute state.
+- **Unified device view** — inspect all known output and input devices in one
+  place.
+- **Live updates** — PulseAudio subscription events refresh devices, streams,
+  defaults, and routing automatically, including hotplug and stream lifecycle
+  changes.
+- **Resilient connection** — a loading state, an unavailable-server state, and
+  an error banner with **Retry** keep the app usable across audio server
+  restarts; the event listener reconnects in the background.
+- **Keyboard-first navigation** — switch tabs, cycle views, refresh audio
+  state, and quit without leaving the keyboard.
+- **Caelestia-inspired interface** — dark palette, accent color swatches
+  (Violet, Teal, Rose, Sky), responsive layout, and clear empty/error states.
+- **Desktop ready** — ships with a `.desktop` entry, scalable SVG icon, and
+  `StartupWMClass=swara` matching the Wayland `app_id`.
 
-- [Product Requirements](docs/PRD.md) — scope, UI direction, architecture, roadmap.
-- [Agent Guidelines](AGENTS.md) — engineering and contribution rules.
-- [Changelog](CHANGELOG.md) — notable changes by release.
+## Screenshots
 
-## Prerequisites
+Playback is shown above. Expand below for Recording, Devices, and Settings.
+
+<details>
+<summary>More screenshots</summary>
+<br />
+<p align="center">
+  <img src="assets/screenshots/recording.png" alt="Swara Recording tab showing input devices" width="100%" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/devices.png" alt="Swara Devices tab listing outputs and inputs" width="100%" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/settings.png" alt="Swara Settings tab with appearance, connection, and shortcuts" width="100%" />
+</p>
+</details>
+
+## Installation
+
+### Prebuilt release
+
+Download the latest Linux archive and its checksum from the
+[releases page](https://github.com/vergiLgood1/swara/releases/latest), then
+install the binary, desktop entry, and icon for the current user:
+
+```bash
+VERSION=v0.1.0
+curl -LO "https://github.com/vergiLgood1/swara/releases/download/${VERSION}/swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+curl -LO "https://github.com/vergiLgood1/swara/releases/download/${VERSION}/swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz.sha256"
+sha256sum -c "swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz.sha256"
+tar -xzf "swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+cd "swara-${VERSION}-x86_64-unknown-linux-gnu"
+install -Dm755 swara ~/.local/bin/swara
+install -Dm644 swara.desktop ~/.local/share/applications/swara.desktop
+install -Dm644 swara.svg ~/.local/share/icons/hicolor/scalable/apps/swara.svg
+update-desktop-database ~/.local/share/applications
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor
+```
+
+Ensure `~/.local/bin` is on `PATH`, then launch Swara from Caelestia Shell, an
+application launcher, or with `gtk-launch swara`. No root privileges are
+required.
+
+### Build from source
+
+#### Prerequisites
 
 - Linux with a Wayland or X11 session and a Vulkan-capable GPU driver.
-- Stable Rust toolchain with `rustfmt` and `clippy` (install via rustup).
+- Stable Rust toolchain (`1.85+`) with `rustfmt` and `clippy` via
+  [rustup](https://rustup.rs).
 - GPUI build dependencies. On Debian/Ubuntu:
 
 ```bash
@@ -48,44 +115,19 @@ sudo apt-get install -y \
   libfreetype6-dev libvulkan-dev libegl1-mesa-dev pkg-config
 ```
 
-- PipeWire and the `pipewire-pulse` compatibility server. On systems using
-  user services, confirm both are active (`systemctl --user status pipewire
-  pipewire-pulse`).
-
-## Build and Run
+- PipeWire and the `pipewire-pulse` compatibility server. On systems using user
+  services, confirm both are active:
 
 ```bash
-cargo build
-cargo run
+systemctl --user status pipewire pipewire-pulse
 ```
 
-`cargo run` opens the Swara GPUI window and connects to the real audio server
-through `pipewire-pulse`. It lists output devices, input devices, and playback
-streams, and applies volume, mute, default-device, and stream-routing changes
-directly to PipeWire/PulseAudio. Audio backend work runs on a worker thread, and
-PulseAudio subscription events refresh the UI automatically when devices,
-streams, defaults, or routing change. If the connection fails, the error banner
-shows a **Retry** action that reconnects and reloads the snapshot while the
-event listener retries in the background.
-
-### Keyboard shortcuts
-
-| Action                | Shortcut                                   |
-| --------------------- | ------------------------------------------ |
-| Switch tab            | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` Settings |
-| Cycle tabs            | `Ctrl+Tab`, `Ctrl+Shift+Tab`               |
-| Refresh audio state   | `Ctrl+R` or `F5`                           |
-| Quit                  | `Ctrl+Q`                                   |
-
-Shortcuts apply while the Swara window is focused.
-
-## Desktop Integration
-
-Install Swara for the current user together with its desktop entry and
-scalable icon:
+#### Build and install
 
 ```bash
-cargo build --release
+git clone https://github.com/vergiLgood1/swara.git
+cd swara
+cargo build --release --locked
 install -Dm755 target/release/swara ~/.local/bin/swara
 install -Dm644 assets/swara.desktop ~/.local/share/applications/swara.desktop
 install -Dm644 assets/swara.svg ~/.local/share/icons/hicolor/scalable/apps/swara.svg
@@ -93,16 +135,67 @@ update-desktop-database ~/.local/share/applications
 gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor
 ```
 
-Ensure `~/.local/bin` is on `PATH`, then launch Swara from Caelestia Shell or
-another application launcher, or run `gtk-launch swara`. The entry uses
-`StartupWMClass=swara`, matching the Wayland `app_id` set by Swara. No root
-privileges are required. Validate changes to the desktop entry with
-`desktop-file-validate assets/swara.desktop`.
+For development, run `cargo run`. It opens the Swara window and connects to the
+real audio server through `pipewire-pulse`. Audio backend operations run on a
+worker thread, while PulseAudio subscription events refresh the UI
+automatically. Validate desktop entry changes with:
+
+```bash
+desktop-file-validate assets/swara.desktop
+```
+
+## Usage
+
+Swara opens on the **Playback** tab. Use the sidebar or keyboard shortcuts to
+switch between Playback, Recording, Devices, and Settings. Volume sliders,
+mute buttons, default-device buttons, and stream routing chips apply changes
+directly to PipeWire/PulseAudio.
+
+### Keyboard shortcuts
+
+| Action              | Shortcut                                                                  |
+| ------------------- | ------------------------------------------------------------------------- |
+| Switch tab          | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` Settings |
+| Cycle tabs          | `Ctrl+Tab`, `Ctrl+Shift+Tab`                                              |
+| Refresh audio state | `Ctrl+R` or `F5`                                                          |
+| Quit                | `Ctrl+Q`                                                                  |
+
+Shortcuts apply while the Swara window is focused.
+
+## Tech Stack
+
+| Layer           | Technology                                        |
+| --------------- | ------------------------------------------------- |
+| Language        | Rust 1.85+ (edition 2024)                         |
+| UI              | GPUI                                              |
+| Audio server    | PipeWire                                          |
+| Audio interface | PulseAudio protocol via `pipewire-pulse`          |
+| Concurrency     | GPUI executor, worker/event threads, `async-channel` |
+| Serialization   | Serde                                             |
+| Logging         | `tracing`                                         |
+| Build           | Cargo                                             |
+
+### Project structure
+
+```text
+src/
+├── audio/       domain models, backend trait, mock backend, PulseAudio client,
+│                event listener, and background audio service
+├── config/      in-app preferences such as accent color
+├── state/       AudioState with optimistic updates and error tracking
+├── ui/          GPUI views, reusable components, shell, and theme tokens
+├── app.rs       root view, actions, shortcuts, and state wiring
+└── main.rs      application entry point and window setup
+```
+
+Swara uses a pure-Rust PulseAudio protocol client over `pipewire-pulse`;
+changes are dispatched to a background worker and reflected through snapshots
+delivered to the GPUI thread.
 
 ## Development Checks
 
-CI runs formatting, linting, tests, and builds for every push and pull
-request. Run the same checks locally:
+CI runs formatting, linting, tests, and builds for every push and pull request.
+Run the same checks locally:
 
 ```bash
 cargo fmt --all -- --check
@@ -110,6 +203,15 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo build --workspace --locked
 ```
+
+## Documentation
+
+- [Product Requirements](docs/PRD.md) — scope, UI direction, architecture, and roadmap.
+- [Changelog](CHANGELOG.md) — notable changes by release.
+- [Contributing Guide](CONTRIBUTING.md) — development workflow and expectations.
+- [Code of Conduct](CODE_OF_CONDUCT.md) — community standards.
+- [Security Policy](SECURITY.md) — private vulnerability reporting.
+- [Agent Guidelines](AGENTS.md) — repository engineering conventions.
 
 ## Troubleshooting
 
@@ -124,15 +226,16 @@ cargo build --workspace --locked
 - **No audio devices listed:** confirm `pactl info` and `pactl list short
   sinks` succeed in the same environment where Swara runs. Devices added later
   refresh automatically; press **Retry** after an audio server restart.
+- **Application icon missing in launcher:** confirm the icon was installed to
+  `~/.local/share/icons/hicolor/scalable/apps/swara.svg` and that the desktop
+  database and icon cache were refreshed.
 
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before
-opening a pull request, and follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Report security vulnerabilities privately as described in
-[SECURITY.md](SECURITY.md).
+Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -33,6 +33,25 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-xkb-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libvulkan-dev \
+            libegl1-mesa-dev \
+            pkg-config
+
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
 
@@ -43,7 +62,14 @@ jobs:
         run: |
           mkdir -p dist
           ARCHIVE="swara-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz"
-          tar -czf "dist/${ARCHIVE}" -C target/release swara
+          STAGE="swara-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu"
+          mkdir -p "dist/${STAGE}"
+          install -Dm755 target/release/swara "dist/${STAGE}/swara"
+          install -Dm644 assets/swara.desktop "dist/${STAGE}/swara.desktop"
+          install -Dm644 assets/swara.svg "dist/${STAGE}/swara.svg"
+          install -Dm644 README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "dist/${STAGE}/"
+          tar -czf "dist/${ARCHIVE}" -C dist "${STAGE}"
+          rm -rf "dist/${STAGE}"
           (cd dist && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256")
 
       - name: Publish GitHub release

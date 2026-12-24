@@ -2,8 +2,8 @@
 
 ## Supported Versions
 
-Swara is pre-release software. Security fixes are applied to the `main` branch
-and to the latest tagged release once releases exist.
+Swara is pre-1.0 software. Security fixes are applied to the `main` branch and
+to the latest tagged release.
 
 | Version        | Supported |
 | -------------- | --------- |

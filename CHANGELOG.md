@@ -5,10 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-24
 
 ### Added
 
+- Release archives now bundle the desktop entry, scalable icon, README, and
+  license files alongside the Linux binary.
+- Project README with logo, screenshots, badges, installation instructions,
+  keyboard shortcuts, project structure, and troubleshooting.
 - Phase 5 polish: loading, unavailable-server, and error states, theme
   tokens aligned with Caelestia, keyboard shortcuts for tabs/refresh/quit,
   Settings connection and shortcut panels, desktop entry, and scalable app
@@ -53,3 +57,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   status instead of the Phase 2 UI preview label.
 - Added `gpui` and `gpui_platform` dependencies with Linux Wayland/X11 support.
 - CI installs the Linux development libraries required to build GPUI.
+
+[0.1.0]: https://github.com/vergiLgood1/swara/releases/tag/v0.1.0
