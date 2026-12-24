@@ -3,7 +3,7 @@ use gpui::{
     prelude::*,
 };
 
-use crate::audio::MockBackend;
+use crate::audio::PulseBackend;
 use crate::config::{Accent, Preferences};
 use crate::state::AudioState;
 use crate::ui::components::{SliderHandle, SliderHandlers, volume_slider};
@@ -38,7 +38,7 @@ impl Default for SwaraApp {
 impl SwaraApp {
     pub fn new() -> Self {
         Self {
-            audio: AudioState::new(Box::new(MockBackend::new())),
+            audio: AudioState::new(Box::new(PulseBackend::new())),
             preferences: Preferences::default(),
             active_tab: Tab::Playback,
             drag: None,
@@ -47,6 +47,11 @@ impl SwaraApp {
 
     pub fn audio(&self) -> &AudioState {
         &self.audio
+    }
+
+    pub fn refresh_audio(&mut self, cx: &mut Context<Self>) {
+        self.audio.refresh();
+        cx.notify();
     }
 
     pub fn preferences(&self) -> &Preferences {

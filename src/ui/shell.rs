@@ -1,6 +1,7 @@
-use gpui::{Context, Div, FontWeight, Rgba, div, prelude::*, px, rgba, svg};
+use gpui::{ClickEvent, Context, Div, FontWeight, Rgba, Window, div, prelude::*, px, rgba, svg};
 
 use crate::app::SwaraApp;
+use crate::ui::components::pill_button;
 use crate::ui::{Tab, devices, playback, recording, settings, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
@@ -18,8 +19,18 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
 
     let mut main = div().flex().flex_col().flex_1().min_w(px(0.0)).h_full();
     if let Some(error) = app.audio().last_error() {
+        let message = format!("Audio error: {error}");
+        let on_retry = cx.listener(
+            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                app.refresh_audio(cx);
+            },
+        );
         main = main.child(
             div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(12.0))
                 .mx(px(28.0))
                 .mt(px(20.0))
                 .p(px(12.0))
@@ -27,9 +38,14 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
                 .bg(theme::danger().opacity(0.14))
                 .border_1()
                 .border_color(theme::danger().opacity(0.4))
-                .text_size(px(12.0))
-                .text_color(theme::danger())
-                .child(format!("Audio error: {error}")),
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(12.0))
+                        .text_color(theme::danger())
+                        .child(message),
+                )
+                .child(pill_button("retry-audio", "Retry", accent, on_retry)),
         );
     }
     main = main.child(
@@ -254,6 +270,6 @@ fn connection_card(backend_name: &'static str, has_error: bool) -> Div {
             div()
                 .text_size(px(10.0))
                 .text_color(theme::text_faint())
-                .child("UI preview · Phase 2"),
+                .child("PipeWire · PulseAudio protocol"),
         )
 }
