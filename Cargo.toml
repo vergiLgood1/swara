@@ -7,3 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "Native Linux audio control for Caelestia Shell and Hyprland"
 repository = "https://github.com/vergiLgood1/swara"
 readme = "README.md"
+
+[dependencies]
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
