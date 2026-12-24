@@ -16,10 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changes default devices; moves streams between outputs.
 - Retry action in the audio error banner that reconnects and reloads the
   device/stream snapshot.
+- Real-time PulseAudio event subscription over `pipewire-pulse` for sink and
+  source hotplug, playback stream lifecycle, default devices, and routing
+  changes, with background reconnect and snapshot resync.
+- Background audio worker and event listener threads that keep blocking
+  backend operations off the GPUI thread; UI commands enqueue work and receive
+  snapshots through `async-channel`.
 - Custom volume sliders with drag handling, mute toggles, default output
   selection, per-stream routing chips, and accent color picker.
-- `AudioState` store that wraps `AudioBackend`, loads snapshots, applies
-  successful mutations locally, and records backend errors for display.
+- `AudioState` now stores the latest background snapshot, applies optimistic
+  local mutations, and records backend errors for display.
 - SVG icon assets compiled into the binary through GPUI's `AssetSource`.
 - Audio domain models: `AudioDevice`, `AudioStream`, `DeviceKind`, and volume validation.
 - `AudioBackend` trait and a deterministic in-memory `MockBackend` with unit tests.
@@ -33,9 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `cargo run` now launches the GPUI window and uses the real PulseAudio
-  protocol backend instead of the in-memory mock.
-- Successful `AudioState` mutations update local state directly without
-  reloading the full snapshot, clearing stale errors on success.
+  protocol backend on a background worker instead of the in-memory mock.
+- Successful `AudioState` mutations update local state directly while the
+  worker applies the change and refreshes the snapshot.
 - The sidebar connection card now shows the PipeWire/PulseAudio protocol
   status instead of the Phase 2 UI preview label.
 - Added `gpui` and `gpui_platform` dependencies with Linux Wayland/X11 support.

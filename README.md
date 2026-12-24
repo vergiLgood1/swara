@@ -3,8 +3,9 @@
 Native Linux audio control application written in Rust with GPUI. Swara is
 inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
 
-> Status: Phase 3. The GPUI UI is backed by a pure-Rust PulseAudio
-> protocol client over `pipewire-pulse` for device and stream control.
+> Status: Phase 4. The GPUI UI is backed by a pure-Rust PulseAudio
+> protocol client over `pipewire-pulse`, with background workers and live
+> device, stream, and routing updates.
 
 ## Goals
 
@@ -22,7 +23,7 @@ inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
 | UI               | GPUI                                        |
 | Audio server     | PipeWire                                    |
 | Audio interface  | PulseAudio protocol via `pipewire-pulse`    |
-| Async runtime    | Tokio, if required                          |
+| Async runtime    | GPUI executor, std threads, `async-channel`  |
 | Serialization    | Serde                                       |
 | Logging          | tracing                                     |
 | Build            | Cargo                                       |
@@ -61,11 +62,12 @@ cargo run
 `cargo run` opens the Swara GPUI window and connects to the real audio server
 through `pipewire-pulse`. It lists output devices, input devices, and playback
 streams, and applies volume, mute, default-device, and stream-routing changes
-directly to PipeWire/PulseAudio. If the connection fails, the error banner
-shows a **Retry** action that reconnects and reloads the snapshot. Real-time
-device and stream change notifications are not implemented yet (Phase 4).
-Press `Ctrl+Q` to quit. The app is added as a desktop entry for Caelestia Shell
-/ Hyprland in Phase 5.
+directly to PipeWire/PulseAudio. Audio backend work runs on a worker thread, and
+PulseAudio subscription events refresh the UI automatically when devices,
+streams, defaults, or routing change. If the connection fails, the error banner
+shows a **Retry** action that reconnects and reloads the snapshot while the
+event listener retries in the background. Press `Ctrl+Q` to quit. The app is
+added as a desktop entry for Caelestia Shell / Hyprland in Phase 5.
 
 ## Development Checks
 
@@ -90,8 +92,8 @@ cargo build --workspace --locked
   `PULSE_SERVER` or `XDG_RUNTIME_DIR` points at the active PulseAudio socket.
   Start the server, then press **Retry** in the error banner.
 - **No audio devices listed:** confirm `pactl info` and `pactl list short
-  sinks` succeed in the same environment where Swara runs. Press **Retry**
-  after devices are added; hotplug events are not yet live (Phase 4).
+  sinks` succeed in the same environment where Swara runs. Devices added later
+  refresh automatically; press **Retry** after an audio server restart.
 
 ## Contributing
 
