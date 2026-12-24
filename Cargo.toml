@@ -11,3 +11,4 @@ readme = "README.md"
 [dependencies]
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+pulseaudio = "0.3.2"
