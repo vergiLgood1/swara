@@ -25,7 +25,7 @@ fn main() {
             ..Default::default()
         };
 
-        cx.open_window(options, |_, cx| cx.new(|_| SwaraApp::new()))
+        cx.open_window(options, |_, cx| cx.new(SwaraApp::new))
             .detach_and_log_err(cx);
         cx.activate(true);
     });

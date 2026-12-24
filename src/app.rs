@@ -3,7 +3,7 @@ use gpui::{
     prelude::*,
 };
 
-use crate::audio::PulseBackend;
+use crate::audio::AudioService;
 use crate::config::{Accent, Preferences};
 use crate::state::AudioState;
 use crate::ui::components::{SliderHandle, SliderHandlers, volume_slider};
@@ -24,21 +24,34 @@ struct ActiveDrag {
 
 pub struct SwaraApp {
     audio: AudioState,
+    service: AudioService,
     preferences: Preferences,
     active_tab: Tab,
     drag: Option<ActiveDrag>,
 }
 
-impl Default for SwaraApp {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl SwaraApp {
-    pub fn new() -> Self {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let service = AudioService::new();
+        let audio = AudioState::new(service.backend_name());
+        let updates = service.subscribe();
+
+        cx.spawn(async move |this, cx| {
+            while let Ok(update) = updates.recv().await {
+                let updated = this.update(cx, |app, cx| {
+                    app.audio.apply_update(update);
+                    cx.notify();
+                });
+                if updated.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+
         Self {
-            audio: AudioState::new(Box::new(PulseBackend::new())),
+            audio,
+            service,
             preferences: Preferences::default(),
             active_tab: Tab::Playback,
             drag: None,
@@ -50,7 +63,7 @@ impl SwaraApp {
     }
 
     pub fn refresh_audio(&mut self, cx: &mut Context<Self>) {
-        self.audio.refresh();
+        self.service.refresh();
         cx.notify();
     }
 
@@ -79,7 +92,8 @@ impl SwaraApp {
     pub fn toggle_device_mute(&mut self, device_id: &str, cx: &mut Context<Self>) {
         if let Some(device) = self.audio.device(device_id) {
             let muted = !device.muted;
-            self.audio.set_device_mute(device_id, muted);
+            self.audio.apply_device_mute(device_id, muted);
+            self.service.set_device_mute(device_id, muted);
             cx.notify();
         }
     }
@@ -87,18 +101,21 @@ impl SwaraApp {
     pub fn toggle_stream_mute(&mut self, stream_id: &str, cx: &mut Context<Self>) {
         if let Some(stream) = self.audio.stream(stream_id) {
             let muted = !stream.muted;
-            self.audio.set_stream_mute(stream_id, muted);
+            self.audio.apply_stream_mute(stream_id, muted);
+            self.service.set_stream_mute(stream_id, muted);
             cx.notify();
         }
     }
 
     pub fn set_default_device(&mut self, device_id: &str, cx: &mut Context<Self>) {
-        self.audio.set_default_device(device_id);
+        self.audio.apply_default_device(device_id);
+        self.service.set_default_device(device_id);
         cx.notify();
     }
 
     pub fn route_stream(&mut self, stream_id: &str, output_id: &str, cx: &mut Context<Self>) {
-        self.audio.move_stream(stream_id, output_id);
+        self.audio.apply_move_stream(stream_id, output_id);
+        self.service.move_stream(stream_id, output_id);
         cx.notify();
     }
 
@@ -220,8 +237,14 @@ impl SwaraApp {
     fn set_volume(&mut self, target: &SliderTarget, value: f32) {
         let volume = ((value.clamp(0.0, 1.0) * 100.0).round() / 100.0).clamp(0.0, 1.0);
         match target {
-            SliderTarget::Device(device_id) => self.audio.set_device_volume(device_id, volume),
-            SliderTarget::Stream(stream_id) => self.audio.set_stream_volume(stream_id, volume),
+            SliderTarget::Device(device_id) => {
+                self.audio.apply_device_volume(device_id, volume);
+                self.service.set_device_volume(device_id, volume);
+            }
+            SliderTarget::Stream(stream_id) => {
+                self.audio.apply_stream_volume(stream_id, volume);
+                self.service.set_stream_volume(stream_id, volume);
+            }
         }
     }
 }

@@ -32,6 +32,13 @@ pub struct AudioStream {
     pub muted: bool,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioSnapshot {
+    pub outputs: Vec<AudioDevice>,
+    pub inputs: Vec<AudioDevice>,
+    pub streams: Vec<AudioStream>,
+}
+
 pub fn validate_volume(volume: f32) -> Result<(), AudioError> {
     if volume.is_finite() && (MIN_VOLUME..=MAX_VOLUME).contains(&volume) {
         Ok(())

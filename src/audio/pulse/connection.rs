@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use pulseaudio::protocol::{
     self, AuthParams, AuthReply, Command, CommandReply, MAX_VERSION, MIN_VERSION, Prop, Props,
-    ProtocolError, SetClientNameReply,
+    ProtocolError, SetClientNameReply, SubscriptionEvent, SubscriptionMask,
 };
 
 use crate::audio::AudioError;
@@ -91,6 +91,29 @@ impl PulseConnection {
         )?;
         let reply_seq = protocol::read_ack_message(&mut self.reader)?;
         check_sequence(seq, reply_seq)
+    }
+
+    pub(super) fn subscribe(&mut self, mask: SubscriptionMask) -> Result<(), ProtocolError> {
+        self.ack(Command::Subscribe(mask))
+    }
+
+    pub(super) fn clear_io_timeouts(&mut self) -> Result<(), ProtocolError> {
+        let stream = self.reader.get_mut();
+        stream.set_read_timeout(None)?;
+        stream.set_write_timeout(None)?;
+        Ok(())
+    }
+
+    pub(super) fn try_clone_socket(&self) -> std::io::Result<UnixStream> {
+        self.reader.get_ref().try_clone()
+    }
+
+    pub(super) fn read_subscription_event(&mut self) -> Result<SubscriptionEvent, ProtocolError> {
+        match protocol::read_command_message(&mut self.reader, self.protocol_version)? {
+            (_, Command::SubscribeEvent(event)) => Ok(event),
+            (_, Command::Error(error)) => Err(ProtocolError::ServerError(error)),
+            (_, command) => Err(ProtocolError::UnexpectedCommand(command.tag())),
+        }
     }
 
     fn take_seq(&mut self) -> u32 {

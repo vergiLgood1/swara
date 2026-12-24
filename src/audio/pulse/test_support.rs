@@ -42,6 +42,20 @@ impl FakeServer {
         protocol::write_error(self.reader.get_mut(), seq, &error).unwrap();
     }
 
+    pub(super) fn event(&mut self, event: pulseaudio::protocol::SubscriptionEvent) {
+        protocol::write_command_message(
+            self.reader.get_mut(),
+            u32::MAX,
+            &Command::SubscribeEvent(event),
+            self.version,
+        )
+        .unwrap();
+    }
+
+    pub(super) fn sleep(&mut self, duration: Duration) {
+        thread::sleep(duration);
+    }
+
     fn handshake(&mut self) {
         let (seq, command) = self.read_command().unwrap();
         assert_eq!(seq, 0);

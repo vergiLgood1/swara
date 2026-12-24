@@ -1,6 +1,6 @@
 use super::{AudioDevice, AudioError, AudioStream};
 
-pub trait AudioBackend {
+pub trait AudioBackend: Send {
     fn name(&self) -> &'static str;
 
     fn list_output_devices(&self) -> Result<Vec<AudioDevice>, AudioError>;
