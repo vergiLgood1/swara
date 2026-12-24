@@ -9,6 +9,7 @@ repository = "https://github.com/vergiLgood1/swara"
 readme = "README.md"
 
 [dependencies]
+async-channel = "2.5.0"
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
 pulseaudio = "0.3.2"
