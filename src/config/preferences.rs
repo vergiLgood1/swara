@@ -23,10 +23,10 @@ impl Accent {
 
     pub fn color(self) -> Rgba {
         match self {
-            Self::Violet => rgb(0xb7a5f7),
-            Self::Teal => rgb(0x74d8c4),
-            Self::Rose => rgb(0xf2a7c3),
-            Self::Sky => rgb(0x86bdf7),
+            Self::Violet => rgb(0xcdbdff),
+            Self::Teal => rgb(0x8fd8c7),
+            Self::Rose => rgb(0xf0b4ca),
+            Self::Sky => rgb(0x9fc3ff),
         }
     }
 }

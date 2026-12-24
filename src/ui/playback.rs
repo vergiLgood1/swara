@@ -2,14 +2,14 @@ use gpui::{Context, Div, div, prelude::*, px};
 
 use crate::app::SwaraApp;
 use crate::ui::controls::{device_card_for, stream_card_for};
-use crate::ui::{empty_state, page_header, section_title};
+use crate::ui::{audio_placeholder, empty_state, page_header, section_title};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     let accent = app.preferences().accent().color();
     let outputs = app.audio().outputs();
     let streams = app.audio().playback_streams();
 
-    let mut content = div()
+    let content = div()
         .flex()
         .flex_col()
         .gap(px(22.0))
@@ -19,14 +19,22 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
             "Output devices and active application streams.",
         ));
 
+    if let Some(placeholder) = audio_placeholder(app.audio()) {
+        return content.child(placeholder);
+    }
+
     let mut outputs_section = div().flex().flex_col().gap(px(10.0)).child(section_title(
         "Output devices",
         Some(format!("{} available", outputs.len())),
     ));
-    for device in outputs {
-        outputs_section = outputs_section.child(device_card_for(app, cx, device, accent));
+    if outputs.is_empty() {
+        outputs_section = outputs_section.child(empty_state("No output devices detected."));
+    } else {
+        for device in outputs {
+            outputs_section = outputs_section.child(device_card_for(app, cx, device, accent));
+        }
     }
-    content = content.child(outputs_section);
+    let content = content.child(outputs_section);
 
     let mut streams_section = div().flex().flex_col().gap(px(10.0)).child(section_title(
         "Application streams",

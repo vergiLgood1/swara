@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="swara-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b3357"/>
+      <stop offset="1" stop-color="#141318"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#swara-bg)"/>
+  <rect x="16.75" y="16.75" width="222.5" height="222.5" rx="55.25" fill="none" stroke="#48454e" stroke-width="1.5"/>
+  <rect x="64" y="120" width="24" height="64" rx="12" fill="#cdbdff"/>
+  <rect x="116" y="72" width="24" height="112" rx="12" fill="#cdbdff"/>
+  <rect x="168" y="104" width="24" height="80" rx="12" fill="#cdbdff"/>
+</svg>

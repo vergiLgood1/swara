@@ -9,6 +9,7 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     let active_tab = app.active_tab();
     let backend_name = app.audio().backend_name();
     let has_error = app.audio().last_error().is_some();
+    let is_loading = app.audio().is_loading();
 
     let content = match active_tab {
         Tab::Playback => playback::render(app, cx),
@@ -41,11 +42,13 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.0))
                         .text_size(px(12.0))
                         .text_color(theme::danger())
+                        .line_clamp(2)
                         .child(message),
                 )
-                .child(pill_button("retry-audio", "Retry", accent, on_retry)),
+                .child(pill_button("retry-audio", "Retry", accent, on_retry).flex_none()),
         );
     }
     main = main.child(
@@ -64,7 +67,14 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         .size_full()
         .bg(theme::bg())
         .text_color(theme::text())
-        .child(sidebar(active_tab, accent, backend_name, has_error, cx))
+        .child(sidebar(
+            active_tab,
+            accent,
+            backend_name,
+            has_error,
+            is_loading,
+            cx,
+        ))
         .child(main)
 }
 
@@ -73,6 +83,7 @@ fn sidebar(
     accent: Rgba,
     backend_name: &'static str,
     has_error: bool,
+    is_loading: bool,
     cx: &mut Context<SwaraApp>,
 ) -> Div {
     let mut nav = div().flex().flex_col().gap(px(4.0));
@@ -107,7 +118,7 @@ fn sidebar(
                 .child(nav),
         )
         .child(div().flex_1())
-        .child(connection_card(backend_name, has_error))
+        .child(connection_card(backend_name, has_error, is_loading))
         .child(
             div()
                 .text_size(px(10.0))
@@ -225,16 +236,13 @@ fn nav_item(
         )
 }
 
-fn connection_card(backend_name: &'static str, has_error: bool) -> Div {
-    let status_color = if has_error {
-        theme::danger()
+fn connection_card(backend_name: &'static str, has_error: bool, is_loading: bool) -> Div {
+    let (status_color, status_label) = if has_error {
+        (theme::danger(), "Audio error")
+    } else if is_loading {
+        (theme::text_muted(), "Connecting")
     } else {
-        theme::success()
-    };
-    let status_label = if has_error {
-        "Audio error"
-    } else {
-        "Connected"
+        (theme::success(), "Connected")
     };
 
     div()

@@ -288,6 +288,7 @@ mod tests {
 
     use super::PulseBackend;
     use crate::audio::pulse::connection::PulseConnection;
+    use crate::audio::pulse::map;
     use crate::audio::pulse::test_support::{
         bare_stream_input_fixture, server_fixture, sink_fixture, source_fixture, spawn_server,
         stream_input_fixture,
@@ -365,7 +366,7 @@ mod tests {
                             .volume
                             .channels()
                             .iter()
-                            .all(|volume| (volume.to_linear() - 0.4).abs() < 0.001)
+                            .all(|volume| (map::volume_fraction(*volume) - 0.4).abs() < 0.001)
                     );
                 }
                 other => panic!("unexpected command: {other:?}"),
@@ -395,7 +396,9 @@ mod tests {
                 Command::SetSourceVolume(params) => {
                     assert_eq!(params.device_name, Some(device.clone()));
                     assert_eq!(params.volume.channels().len(), 1);
-                    assert!((params.volume.channels()[0].to_linear() - 0.3).abs() < 0.001);
+                    assert!(
+                        (map::volume_fraction(params.volume.channels()[0]) - 0.3).abs() < 0.001
+                    );
                 }
                 other => panic!("unexpected command: {other:?}"),
             }
@@ -452,7 +455,7 @@ mod tests {
                             .volume
                             .channels()
                             .iter()
-                            .all(|volume| (volume.to_linear() - 0.75).abs() < 0.001)
+                            .all(|volume| (map::volume_fraction(*volume) - 0.75).abs() < 0.001)
                     );
                 }
                 other => panic!("unexpected command: {other:?}"),

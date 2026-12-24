@@ -1,6 +1,6 @@
 use gpui::{
-    Context, Div, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Render, Stateful, Window, actions,
-    prelude::*,
+    Context, Div, FocusHandle, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Render, Stateful,
+    Window, actions, prelude::*,
 };
 
 use crate::audio::AudioService;
@@ -9,7 +9,19 @@ use crate::state::AudioState;
 use crate::ui::components::{SliderHandle, SliderHandlers, volume_slider};
 use crate::ui::{self, Tab};
 
-actions!(swara, [Quit]);
+actions!(
+    swara,
+    [
+        Quit,
+        Refresh,
+        NextTab,
+        PrevTab,
+        ShowPlayback,
+        ShowRecording,
+        ShowDevices,
+        ShowSettings
+    ]
+);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SliderTarget {
@@ -28,6 +40,7 @@ pub struct SwaraApp {
     preferences: Preferences,
     active_tab: Tab,
     drag: Option<ActiveDrag>,
+    focus_handle: FocusHandle,
 }
 
 impl SwaraApp {
@@ -55,7 +68,16 @@ impl SwaraApp {
             preferences: Preferences::default(),
             active_tab: Tab::Playback,
             drag: None,
+            focus_handle: cx.focus_handle(),
         }
+    }
+
+    pub fn focus_handle(&self) -> &FocusHandle {
+        &self.focus_handle
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_handle.focus(window, cx);
     }
 
     pub fn audio(&self) -> &AudioState {
@@ -80,6 +102,34 @@ impl SwaraApp {
             self.active_tab = tab;
             cx.notify();
         }
+    }
+
+    fn next_tab(&mut self, _: &NextTab, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(self.active_tab.next(), cx);
+    }
+
+    fn previous_tab(&mut self, _: &PrevTab, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(self.active_tab.previous(), cx);
+    }
+
+    fn show_playback(&mut self, _: &ShowPlayback, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(Tab::Playback, cx);
+    }
+
+    fn show_recording(&mut self, _: &ShowRecording, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(Tab::Recording, cx);
+    }
+
+    fn show_devices(&mut self, _: &ShowDevices, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(Tab::Devices, cx);
+    }
+
+    fn show_settings(&mut self, _: &ShowSettings, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(Tab::Settings, cx);
+    }
+
+    fn refresh_from_shortcut(&mut self, _: &Refresh, _: &mut Window, cx: &mut Context<Self>) {
+        self.refresh_audio(cx);
     }
 
     pub fn set_accent(&mut self, accent: Accent, cx: &mut Context<Self>) {
@@ -252,5 +302,14 @@ impl SwaraApp {
 impl Render for SwaraApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         ui::shell::render(self, cx)
+            .track_focus(&self.focus_handle)
+            .key_context("Swara")
+            .on_action(cx.listener(Self::refresh_from_shortcut))
+            .on_action(cx.listener(Self::next_tab))
+            .on_action(cx.listener(Self::previous_tab))
+            .on_action(cx.listener(Self::show_playback))
+            .on_action(cx.listener(Self::show_recording))
+            .on_action(cx.listener(Self::show_devices))
+            .on_action(cx.listener(Self::show_settings))
     }
 }

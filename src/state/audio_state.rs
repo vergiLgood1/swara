@@ -6,6 +6,7 @@ pub struct AudioState {
     inputs: Vec<AudioDevice>,
     streams: Vec<AudioStream>,
     last_error: Option<String>,
+    loaded: bool,
 }
 
 impl AudioState {
@@ -16,6 +17,7 @@ impl AudioState {
             inputs: Vec::new(),
             streams: Vec::new(),
             last_error: None,
+            loaded: false,
         }
     }
 
@@ -30,11 +32,20 @@ impl AudioState {
                 self.inputs = snapshot.inputs;
                 self.streams = snapshot.streams;
                 self.last_error = None;
+                self.loaded = true;
             }
             AudioUpdate::Error(error) => {
                 self.last_error = Some(error);
             }
         }
+    }
+
+    pub fn is_loading(&self) -> bool {
+        !self.loaded && self.last_error.is_none()
+    }
+
+    pub fn is_unavailable(&self) -> bool {
+        !self.loaded && self.last_error.is_some()
     }
 
     pub fn outputs(&self) -> &[AudioDevice] {
@@ -163,6 +174,18 @@ mod tests {
         assert!(state.playback_streams().is_empty());
         assert_eq!(state.backend_name(), "Mock backend");
         assert_eq!(state.last_error(), None);
+        assert!(state.is_loading());
+        assert!(!state.is_unavailable());
+    }
+
+    #[test]
+    fn reports_unavailable_after_initial_error() {
+        let mut state = AudioState::new("Mock backend");
+
+        state.apply_update(AudioUpdate::Error("offline".into()));
+
+        assert!(state.is_unavailable());
+        assert!(!state.is_loading());
     }
 
     #[test]
@@ -176,6 +199,8 @@ mod tests {
         assert_eq!(state.inputs().len(), 1);
         assert_eq!(state.playback_streams().len(), 2);
         assert_eq!(state.last_error(), None);
+        assert!(!state.is_loading());
+        assert!(!state.is_unavailable());
     }
 
     #[test]
@@ -187,6 +212,8 @@ mod tests {
         assert_eq!(state.last_error(), Some("disconnected"));
         assert_eq!(state.outputs().len(), 2);
         assert_eq!(state.playback_streams().len(), 2);
+        assert!(!state.is_loading());
+        assert!(!state.is_unavailable());
     }
 
     #[test]

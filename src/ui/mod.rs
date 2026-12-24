@@ -7,7 +7,9 @@ pub mod settings;
 pub mod shell;
 pub mod theme;
 
-use gpui::{Div, FontWeight, div, prelude::*, px};
+use gpui::{Div, FontWeight, Rgba, div, prelude::*, px};
+
+use crate::state::AudioState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -40,6 +42,24 @@ impl Tab {
             Self::Recording => "icons/recording.svg",
             Self::Devices => "icons/devices.svg",
             Self::Settings => "icons/settings.svg",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Playback => Self::Recording,
+            Self::Recording => Self::Devices,
+            Self::Devices => Self::Settings,
+            Self::Settings => Self::Playback,
+        }
+    }
+
+    pub fn previous(self) -> Self {
+        match self {
+            Self::Playback => Self::Settings,
+            Self::Recording => Self::Playback,
+            Self::Devices => Self::Recording,
+            Self::Settings => Self::Devices,
         }
     }
 }
@@ -98,4 +118,71 @@ pub fn empty_state(message: &'static str) -> Div {
         .text_size(px(13.0))
         .text_color(theme::text_muted())
         .child(message)
+}
+
+pub fn audio_placeholder(audio: &AudioState) -> Option<Div> {
+    if audio.is_loading() {
+        Some(connection_state(
+            "Connecting to audio server",
+            "Loading devices, streams, and routing information…",
+            theme::text_faint(),
+        ))
+    } else if audio.is_unavailable() {
+        Some(connection_state(
+            "Audio server unavailable",
+            "Start PipeWire and pipewire-pulse, then choose Retry above.",
+            theme::danger(),
+        ))
+    } else {
+        None
+    }
+}
+
+fn connection_state(title: &'static str, detail: &'static str, color: Rgba) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(14.0))
+        .p(px(20.0))
+        .rounded(px(16.0))
+        .bg(theme::surface())
+        .border_1()
+        .border_color(theme::border())
+        .child(div().size(px(10.0)).rounded_full().bg(color))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(3.0))
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(theme::text_muted())
+                        .child(detail),
+                ),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Tab;
+
+    #[test]
+    fn tabs_cycle_in_both_directions() {
+        let mut tab = Tab::Playback;
+        for expected in [Tab::Recording, Tab::Devices, Tab::Settings, Tab::Playback] {
+            tab = tab.next();
+            assert_eq!(tab, expected);
+        }
+        for expected in [Tab::Settings, Tab::Devices, Tab::Recording, Tab::Playback] {
+            tab = tab.previous();
+            assert_eq!(tab, expected);
+        }
+    }
 }

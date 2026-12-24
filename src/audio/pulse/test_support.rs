@@ -9,6 +9,8 @@ use pulseaudio::protocol::{
     PulseError, ServerInfo, SetClientNameReply, SinkInfo, SinkInputInfo, SourceInfo, Volume,
 };
 
+use super::map::fraction_to_volume;
+
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(super) struct FakeServer {
@@ -115,7 +117,7 @@ pub(super) fn cstr(value: &str) -> CString {
 }
 
 fn channel_volume(volume: f32, channels: u8) -> ChannelVolume {
-    let volume = Volume::from_linear(volume);
+    let volume = fraction_to_volume(volume);
     let mut cvolume = ChannelVolume::empty();
     for _ in 0..channels {
         cvolume.push(volume);

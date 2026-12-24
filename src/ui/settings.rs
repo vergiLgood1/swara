@@ -19,6 +19,16 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     )
     .child(swatches);
 
+    let (status_label, status_color) = if app.audio().is_unavailable() {
+        ("Unavailable", theme::danger())
+    } else if app.audio().last_error().is_some() {
+        ("Error", theme::danger())
+    } else if app.audio().is_loading() {
+        ("Connecting", theme::text_muted())
+    } else {
+        ("Connected", theme::success())
+    };
+
     let connection = panel("Connection", "Audio backend status.")
         .child(info_row(
             "Backend",
@@ -27,10 +37,35 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         ))
         .child(info_row(
             "Status",
-            "Connected (mock data)".to_string(),
-            Some(theme::success()),
+            status_label.to_string(),
+            Some(status_color),
         ))
-        .child(info_row("Mode", "Phase 2 UI preview".to_string(), None));
+        .child(info_row(
+            "Transport",
+            "PipeWire · PulseAudio protocol".to_string(),
+            None,
+        ))
+        .child(info_row(
+            "Devices",
+            format!(
+                "{} outputs · {} inputs",
+                app.audio().outputs().len(),
+                app.audio().inputs().len()
+            ),
+            None,
+        ));
+
+    let shortcuts = panel(
+        "Keyboard shortcuts",
+        "Available while the Swara window is focused.",
+    )
+    .child(shortcut_row(
+        "Switch tabs",
+        &["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4"],
+    ))
+    .child(shortcut_row("Cycle tabs", &["Ctrl+Tab", "Ctrl+Shift+Tab"]))
+    .child(shortcut_row("Refresh audio", &["Ctrl+R", "F5"]))
+    .child(shortcut_row("Quit", &["Ctrl+Q"]));
 
     let about = panel("About", "Swara — native Linux audio control.")
         .child(info_row(
@@ -47,10 +82,11 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         .w_full()
         .child(page_header(
             "Settings",
-            "Appearance, connection, and application info.",
+            "Appearance, connection, shortcuts, and application info.",
         ))
         .child(appearance)
         .child(connection)
+        .child(shortcuts)
         .child(about)
 }
 
@@ -108,6 +144,42 @@ fn accent_swatch(
                     theme::text_muted()
                 })
                 .child(choice.label()),
+        )
+}
+
+fn shortcut_row(label: &'static str, keys: &[&'static str]) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.0))
+        .py(px(4.0))
+        .child(
+            div()
+                .text_size(px(12.0))
+                .text_color(theme::text_faint())
+                .child(label),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .children(keys.iter().map(|key| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .h(px(24.0))
+                        .px(px(7.0))
+                        .rounded(px(7.0))
+                        .bg(theme::surface_raised())
+                        .border_1()
+                        .border_color(theme::border())
+                        .text_size(px(11.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme::text_muted())
+                        .child(*key)
+                })),
         )
 }
 

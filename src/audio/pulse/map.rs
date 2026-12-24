@@ -72,12 +72,34 @@ pub(super) fn streams(inputs: &[SinkInputInfo], sinks: &[SinkInfo]) -> Vec<Audio
         .collect()
 }
 
+/// Convert PulseAudio's wire volume to the normalized UI percentage.
+///
+/// The wire value is a percentage of `Volume::NORM` (for example `pactl` 60%
+/// is `0.6 * NORM`). `Volume::to_linear` applies PulseAudio's cubic amplitude
+/// curve and must not be used for the percentage shown in the UI.
+pub(super) fn volume_fraction(volume: Volume) -> f32 {
+    let fraction = volume.as_u32() as f32 / Volume::NORM.as_u32() as f32;
+    if fraction.is_finite() {
+        fraction.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+pub(super) fn fraction_to_volume(fraction: f32) -> Volume {
+    if !fraction.is_finite() {
+        return Volume::MUTED;
+    }
+    let raw = (fraction.clamp(0.0, 1.0) * Volume::NORM.as_u32() as f32).round() as u32;
+    Volume::from_u32_clamped(raw)
+}
+
 pub(super) fn average_volume(cvolume: &ChannelVolume) -> f32 {
     let volumes = cvolume.channels();
     if volumes.is_empty() {
         return 0.0;
     }
-    let average = volumes.iter().map(Volume::to_linear).sum::<f32>() / volumes.len() as f32;
+    let average = volumes.iter().copied().map(volume_fraction).sum::<f32>() / volumes.len() as f32;
     if average.is_finite() {
         average.clamp(0.0, 1.0)
     } else {
@@ -86,7 +108,7 @@ pub(super) fn average_volume(cvolume: &ChannelVolume) -> f32 {
 }
 
 pub(super) fn uniform_channel_volume(volume: f32, channels: u8) -> ChannelVolume {
-    let volume = Volume::from_linear(volume);
+    let volume = fraction_to_volume(volume);
     let mut cvolume = ChannelVolume::empty();
     for _ in 0..channels.max(1) {
         cvolume.push(volume);
@@ -132,7 +154,10 @@ mod tests {
 
     use pulseaudio::protocol::{ChannelVolume, Prop, Props, Volume};
 
-    use super::{average_volume, inputs, outputs, streams, uniform_channel_volume};
+    use super::{
+        average_volume, fraction_to_volume, inputs, outputs, streams, uniform_channel_volume,
+        volume_fraction,
+    };
     use crate::audio::DeviceKind;
     use crate::audio::pulse::test_support::{
         bare_stream_input_fixture, server_fixture, sink_fixture, source_fixture,
@@ -186,10 +211,23 @@ mod tests {
         assert_eq!(average_volume(&mixed), 0.5);
 
         let mut amplified = ChannelVolume::empty();
-        amplified.push(Volume::from_linear(2.0));
+        amplified.push(Volume::from_u32_clamped(u32::MAX));
         assert_eq!(average_volume(&amplified), 1.0);
 
         assert_eq!(average_volume(&ChannelVolume::empty()), 0.0);
+    }
+
+    #[test]
+    fn volume_uses_pulse_percentage_not_cubic_amplitude() {
+        assert!((volume_fraction(fraction_to_volume(0.6)) - 0.6).abs() < 0.001);
+        assert_eq!(fraction_to_volume(0.0), Volume::MUTED);
+        assert_eq!(fraction_to_volume(1.0), Volume::NORM);
+
+        let mut channels = ChannelVolume::empty();
+        channels.push(fraction_to_volume(0.6));
+        channels.push(fraction_to_volume(0.6));
+        assert!((average_volume(&channels) - 0.6).abs() < 0.001);
+        assert_eq!(fraction_to_volume(f32::NAN), Volume::MUTED);
     }
 
     #[test]
@@ -236,7 +274,7 @@ mod tests {
             cvolume
                 .channels()
                 .iter()
-                .all(|volume| (volume.to_linear() - 0.5).abs() < 0.001)
+                .all(|volume| (volume_fraction(*volume) - 0.5).abs() < 0.001)
         );
 
         assert_eq!(uniform_channel_volume(0.5, 0).channels().len(), 1);

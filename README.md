@@ -3,9 +3,9 @@
 Native Linux audio control application written in Rust with GPUI. Swara is
 inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
 
-> Status: Phase 4. The GPUI UI is backed by a pure-Rust PulseAudio
-> protocol client over `pipewire-pulse`, with background workers and live
-> device, stream, and routing updates.
+> Status: Phase 5. The GPUI UI is backed by a pure-Rust PulseAudio
+> protocol client over `pipewire-pulse`, with background workers, live device,
+> stream, and routing updates, keyboard shortcuts, and desktop integration.
 
 ## Goals
 
@@ -66,8 +66,38 @@ directly to PipeWire/PulseAudio. Audio backend work runs on a worker thread, and
 PulseAudio subscription events refresh the UI automatically when devices,
 streams, defaults, or routing change. If the connection fails, the error banner
 shows a **Retry** action that reconnects and reloads the snapshot while the
-event listener retries in the background. Press `Ctrl+Q` to quit. The app is
-added as a desktop entry for Caelestia Shell / Hyprland in Phase 5.
+event listener retries in the background.
+
+### Keyboard shortcuts
+
+| Action                | Shortcut                                   |
+| --------------------- | ------------------------------------------ |
+| Switch tab            | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` Settings |
+| Cycle tabs            | `Ctrl+Tab`, `Ctrl+Shift+Tab`               |
+| Refresh audio state   | `Ctrl+R` or `F5`                           |
+| Quit                  | `Ctrl+Q`                                   |
+
+Shortcuts apply while the Swara window is focused.
+
+## Desktop Integration
+
+Install Swara for the current user together with its desktop entry and
+scalable icon:
+
+```bash
+cargo build --release
+install -Dm755 target/release/swara ~/.local/bin/swara
+install -Dm644 assets/swara.desktop ~/.local/share/applications/swara.desktop
+install -Dm644 assets/swara.svg ~/.local/share/icons/hicolor/scalable/apps/swara.svg
+update-desktop-database ~/.local/share/applications
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor
+```
+
+Ensure `~/.local/bin` is on `PATH`, then launch Swara from Caelestia Shell or
+another application launcher, or run `gtk-launch swara`. The entry uses
+`StartupWMClass=swara`, matching the Wayland `app_id` set by Swara. No root
+privileges are required. Validate changes to the desktop entry with
+`desktop-file-validate assets/swara.desktop`.
 
 ## Development Checks
 

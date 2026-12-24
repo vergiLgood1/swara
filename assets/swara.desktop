@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Swara
+GenericName=Audio Control
+Comment=Native Linux audio mixer for PipeWire and PulseAudio
+Exec=swara
+Icon=swara
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=audio;volume;mixer;pipewire;pulseaudio;sound;
+StartupNotify=true
+StartupWMClass=swara

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Phase 5 polish: loading, unavailable-server, and error states, theme
+  tokens aligned with Caelestia, keyboard shortcuts for tabs/refresh/quit,
+  Settings connection and shortcut panels, desktop entry, and scalable app
+  icon.
 - Phase 2 GPUI desktop UI with sidebar navigation for Playback, Recording,
   Devices, and Settings tabs.
 - Pure-Rust PulseAudio protocol backend over `pipewire-pulse`: enumerates
@@ -38,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Volume percentages now use PulseAudio's wire fraction directly instead of
+  cubic amplitude conversion, so the UI matches `pactl` and writes the expected
+  volume values to sinks, sources, and streams.
 - `cargo run` now launches the GPUI window and uses the real PulseAudio
   protocol backend on a background worker instead of the in-memory mock.
 - Successful `AudioState` mutations update local state directly while the
