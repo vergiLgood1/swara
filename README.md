@@ -3,8 +3,9 @@
 Native Linux audio control application written in Rust with GPUI. Swara is
 inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
 
-> Status: planning. The repository currently contains documentation and
-> project tooling only. Source code arrives with Phase 1 of the roadmap.
+> Status: Phase 2. The GPUI UI mockup is implemented and driven by the
+> in-memory mock backend. Real PipeWire/PulseAudio integration lands in
+> Phase 3.
 
 ## Goals
 
@@ -35,19 +36,32 @@ inspired by pavucontrol and designed for Caelestia Shell and Hyprland.
 
 ## Prerequisites
 
-- Linux with PipeWire and the `pipewire-pulse` compatibility server.
+- Linux with a Wayland or X11 session and a Vulkan-capable GPU driver.
 - Stable Rust toolchain with `rustfmt` and `clippy` (install via rustup).
+- GPUI build dependencies. On Debian/Ubuntu:
+
+```bash
+sudo apt-get install -y \
+  libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+  libx11-dev libxcb1-dev libxcb-xkb-dev libxcb-render0-dev \
+  libxcb-shape0-dev libxcb-xfixes0-dev libfontconfig1-dev \
+  libfreetype6-dev libvulkan-dev libegl1-mesa-dev pkg-config
+```
+
+- PipeWire and the `pipewire-pulse` compatibility server are required once
+  Phase 3 replaces the mock backend.
 
 ## Build and Run
-
-Planned commands once the Cargo project is scaffolded in Phase 1:
 
 ```bash
 cargo build
 cargo run
 ```
 
-The app is expected to be added as a desktop entry for Caelestia Shell /
+`cargo run` opens the Swara GPUI window. Phase 2 uses the in-memory mock
+backend: sliders, mute toggles, default device selection, stream routing, and
+the accent picker update mock state only and reset when the app exits. Press
+`Ctrl+Q` to quit. The app is added as a desktop entry for Caelestia Shell /
 Hyprland in Phase 5.
 
 ## Development Checks
@@ -57,21 +71,22 @@ request. Run the same checks locally:
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace --all-features
-cargo build --workspace
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo build --workspace --locked
 ```
-
-Builds are guarded while `Cargo.toml` does not exist yet: CI reports success
-without running Rust steps until Phase 1 lands.
 
 ## Troubleshooting
 
-- **No audio devices listed:** confirm PipeWire and `pipewire-pulse` are
-  running (`systemctl --user status pipewire pipewire-pulse`).
-- **Build fails on Linux libraries:** ensure required system packages for
-  GPUI and the selected audio client are installed, then rerun
-  `cargo build`.
+- **Build fails on Linux libraries:** install the GPUI development packages
+  listed in [Prerequisites](#prerequisites), then rerun `cargo build`.
+- **Window fails to open:** confirm `WAYLAND_DISPLAY` or `DISPLAY` is set and
+  the Vulkan driver works (`vulkaninfo --summary`).
+- **Audio controls only change the preview:** expected in Phase 2. The UI
+  updates the in-memory mock backend, not PipeWire, until Phase 3 lands.
+- **No audio devices listed:** once the real backend lands, confirm PipeWire
+  and `pipewire-pulse` are running
+  (`systemctl --user status pipewire pipewire-pulse`).
 
 ## Contributing
 

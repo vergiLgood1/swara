@@ -21,10 +21,13 @@ For security vulnerabilities, do not open a public issue. Follow
 
 Requirements:
 
-- Linux with PipeWire and `pipewire-pulse` (the MVP target is Hyprland/Wayland).
+- Linux with a Wayland or X11 session and a Vulkan-capable GPU driver.
 - Stable Rust toolchain via [rustup](https://rustup.rs) with `rustfmt` and `clippy`.
+- GPUI development libraries (see the Debian/Ubuntu package list in
+  [README.md](README.md#prerequisites)).
+- PipeWire and `pipewire-pulse` once the real audio backend lands in Phase 3.
 
-Once the Cargo project is scaffolded in Phase 1:
+Clone the repository and build:
 
 ```bash
 git clone https://github.com/vergiLgood1/swara.git
@@ -32,6 +35,9 @@ cd swara
 cargo build
 cargo run
 ```
+
+`cargo run` opens the GPUI UI against the in-memory mock backend. UI changes
+reset when the app exits; system audio is not modified until Phase 3.
 
 ## Workflow
 
@@ -54,8 +60,7 @@ cargo test --workspace --all-features --locked
 cargo build --workspace --locked
 ```
 
-CI runs the same checks. While `Cargo.toml` does not exist yet, Rust steps are
-skipped automatically.
+CI runs the same checks.
 
 ## Commit Messages
 
