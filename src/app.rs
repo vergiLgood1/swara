@@ -1,0 +1,228 @@
+use gpui::{
+    Context, Div, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Render, Stateful, Window, actions,
+    prelude::*,
+};
+
+use crate::audio::MockBackend;
+use crate::config::{Accent, Preferences};
+use crate::state::AudioState;
+use crate::ui::components::{SliderHandle, SliderHandlers, volume_slider};
+use crate::ui::{self, Tab};
+
+actions!(swara, [Quit]);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SliderTarget {
+    Device(String),
+    Stream(String),
+}
+
+struct ActiveDrag {
+    target: SliderTarget,
+    handle: SliderHandle,
+}
+
+pub struct SwaraApp {
+    audio: AudioState,
+    preferences: Preferences,
+    active_tab: Tab,
+    drag: Option<ActiveDrag>,
+}
+
+impl Default for SwaraApp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SwaraApp {
+    pub fn new() -> Self {
+        Self {
+            audio: AudioState::new(Box::new(MockBackend::new())),
+            preferences: Preferences::default(),
+            active_tab: Tab::Playback,
+            drag: None,
+        }
+    }
+
+    pub fn audio(&self) -> &AudioState {
+        &self.audio
+    }
+
+    pub fn preferences(&self) -> &Preferences {
+        &self.preferences
+    }
+
+    pub fn active_tab(&self) -> Tab {
+        self.active_tab
+    }
+
+    pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        if self.active_tab != tab {
+            self.active_tab = tab;
+            cx.notify();
+        }
+    }
+
+    pub fn set_accent(&mut self, accent: Accent, cx: &mut Context<Self>) {
+        if self.preferences.accent() != accent {
+            self.preferences.set_accent(accent);
+            cx.notify();
+        }
+    }
+
+    pub fn toggle_device_mute(&mut self, device_id: &str, cx: &mut Context<Self>) {
+        if let Some(device) = self.audio.device(device_id) {
+            let muted = !device.muted;
+            self.audio.set_device_mute(device_id, muted);
+            cx.notify();
+        }
+    }
+
+    pub fn toggle_stream_mute(&mut self, stream_id: &str, cx: &mut Context<Self>) {
+        if let Some(stream) = self.audio.stream(stream_id) {
+            let muted = !stream.muted;
+            self.audio.set_stream_mute(stream_id, muted);
+            cx.notify();
+        }
+    }
+
+    pub fn set_default_device(&mut self, device_id: &str, cx: &mut Context<Self>) {
+        self.audio.set_default_device(device_id);
+        cx.notify();
+    }
+
+    pub fn route_stream(&mut self, stream_id: &str, output_id: &str, cx: &mut Context<Self>) {
+        self.audio.move_stream(stream_id, output_id);
+        cx.notify();
+    }
+
+    pub fn volume_slider_for(
+        &self,
+        cx: &mut Context<Self>,
+        target: SliderTarget,
+        value: f32,
+        muted: bool,
+    ) -> Stateful<Div> {
+        let accent = self.preferences.accent().color();
+        let handle = SliderHandle::new();
+        let id = match &target {
+            SliderTarget::Device(id) => format!("volume-device-{id}"),
+            SliderTarget::Stream(id) => format!("volume-stream-{id}"),
+        };
+
+        let down_target = target.clone();
+        let down_handle = handle.clone();
+        let on_down = cx.listener(
+            move |app: &mut SwaraApp,
+                  event: &MouseDownEvent,
+                  window: &mut Window,
+                  cx: &mut Context<SwaraApp>| {
+                app.slider_down(down_target.clone(), down_handle.clone(), event, window, cx);
+            },
+        );
+
+        let move_target = target.clone();
+        let on_move = cx.listener(
+            move |app: &mut SwaraApp,
+                  event: &MouseMoveEvent,
+                  window: &mut Window,
+                  cx: &mut Context<SwaraApp>| {
+                app.slider_move(&move_target, event, window, cx);
+            },
+        );
+
+        let up_target = target;
+        let on_up = cx.listener(
+            move |app: &mut SwaraApp,
+                  event: &MouseUpEvent,
+                  window: &mut Window,
+                  cx: &mut Context<SwaraApp>| {
+                app.slider_up(&up_target, event, window, cx);
+            },
+        );
+
+        volume_slider(
+            id,
+            value,
+            accent,
+            muted,
+            &handle,
+            SliderHandlers {
+                on_down,
+                on_move,
+                on_up,
+            },
+        )
+    }
+
+    fn slider_down(
+        &mut self,
+        target: SliderTarget,
+        handle: SliderHandle,
+        event: &MouseDownEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(value) = handle.value_at(event.position.x) else {
+            return;
+        };
+        self.drag = Some(ActiveDrag {
+            target: target.clone(),
+            handle,
+        });
+        self.set_volume(&target, value);
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn slider_move(
+        &mut self,
+        target: &SliderTarget,
+        event: &MouseMoveEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(value) = self
+            .drag
+            .as_ref()
+            .filter(|drag| &drag.target == target)
+            .and_then(|drag| drag.handle.value_at(event.position.x))
+        else {
+            return;
+        };
+        self.set_volume(target, value);
+        cx.notify();
+    }
+
+    fn slider_up(
+        &mut self,
+        target: &SliderTarget,
+        _event: &MouseUpEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .drag
+            .as_ref()
+            .is_some_and(|drag| &drag.target == target)
+        {
+            self.drag = None;
+            cx.notify();
+        }
+    }
+
+    fn set_volume(&mut self, target: &SliderTarget, value: f32) {
+        let volume = ((value.clamp(0.0, 1.0) * 100.0).round() / 100.0).clamp(0.0, 1.0);
+        match target {
+            SliderTarget::Device(device_id) => self.audio.set_device_volume(device_id, volume),
+            SliderTarget::Stream(stream_id) => self.audio.set_stream_volume(stream_id, volume),
+        }
+    }
+}
+
+impl Render for SwaraApp {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ui::shell::render(self, cx)
+    }
+}

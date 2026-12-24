@@ -1,49 +1,32 @@
-use swara::audio::{AudioBackend, MockBackend};
+use gpui::{
+    App, Bounds, KeyBinding, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
+};
+use gpui_platform::application;
 
-fn main() -> Result<(), swara::audio::AudioError> {
-    let backend = MockBackend::new();
+use swara::app::{Quit, SwaraApp};
+use swara::assets::Assets;
 
-    println!("Swara demo (mock audio backend)");
+fn main() {
+    application().with_assets(Assets).run(|cx: &mut App| {
+        cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);
 
-    println!("\nOutput devices:");
-    for device in backend.list_output_devices()? {
-        let default = if device.is_default { " [default]" } else { "" };
-        let muted = if device.muted { " [muted]" } else { "" };
-        println!(
-            "  - {} ({}) {}%{}{}",
-            device.name,
-            device.id,
-            (device.volume * 100.0).round(),
-            default,
-            muted
-        );
-    }
+        let bounds = Bounds::centered(None, size(px(1040.0), px(760.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some("Swara".into()),
+                appears_transparent: false,
+                ..Default::default()
+            }),
+            app_id: Some("swara".to_string()),
+            window_min_size: Some(size(px(820.0), px(580.0))),
+            is_resizable: true,
+            ..Default::default()
+        };
 
-    println!("\nInput devices:");
-    for device in backend.list_input_devices()? {
-        let default = if device.is_default { " [default]" } else { "" };
-        let muted = if device.muted { " [muted]" } else { "" };
-        println!(
-            "  - {} ({}) {}%{}{}",
-            device.name,
-            device.id,
-            (device.volume * 100.0).round(),
-            default,
-            muted
-        );
-    }
-
-    println!("\nPlayback streams:");
-    for stream in backend.list_playback_streams()? {
-        let muted = if stream.muted { " [muted]" } else { "" };
-        println!(
-            "  - {} -> {} {}%{}",
-            stream.application_name,
-            stream.device_id,
-            (stream.volume * 100.0).round(),
-            muted
-        );
-    }
-
-    Ok(())
+        cx.open_window(options, |_, cx| cx.new(|_| SwaraApp::new()))
+            .detach_and_log_err(cx);
+        cx.activate(true);
+    });
 }
