@@ -1,3 +1,6 @@
+# Local design and planning docs
+docs/superpowers/
+
 # Build artifacts
 /target/
 **/*.rs.bk
