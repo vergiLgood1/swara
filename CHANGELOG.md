@@ -5,6 +5,46 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Dynamic theme support that follows the active Caelestia Shell colour scheme
+  from `~/.local/state/caelestia/scheme.json`, with fallbacks to
+  `~/.config/caelestia/scheme/current.lua` and
+  `~/.config/hypr/scheme/current.lua`.
+- Automatic theme refresh when the Caelestia scheme, mode, or variant changes,
+  including dark and light schemes, with the built-in Swara dark palette as a
+  fallback.
+- Appearance settings to choose between the dynamic Caelestia theme and the
+  built-in Swara palette with Violet, Teal, Rose, and Sky accents, plus active
+  scheme details.
+- DSP & EQ tab with a 10-band equalizer, Flat/Gaming/Music/Voice/Movie audio
+  profiles, bass boost, clarity effects, and PipeWire filter-chain routing.
+- Live spectrum visualizer for the default output monitor.
+- Card and Bluetooth profile switching, per-channel device volume controls,
+  and hiding of unavailable devices and profiles.
+- Device and stream history with persistent storage in
+  `~/.config/swara/history.json` and preferences in
+  `~/.config/swara/preferences.json`.
+- CLI/IPC control over a Unix socket, system tray icon with quick actions, and
+  an optional Caelestia quick-action helper script.
+- Reset controls in the UI and CLI (`swara reset devices`, `swara reset all`)
+  that clear saved memory and select the built-in speaker and microphone.
+- Built-in audio detection that prefers available analog profiles and avoids
+  HDMI fallback when resetting defaults.
+- New DSP, history, playback, recording, devices, and settings UI components.
+
+### Changed
+
+- Removed automatic Hyprland global key bind export to avoid conflicts with
+  Caelestia Shell's media keys and workspace binds; custom binds belong in
+  `~/.config/caelestia/hypr-user.lua`.
+- Volume and routing controls now follow the active theme accent, including
+  dynamic Caelestia primary colors.
+- Updated README and Caelestia integration documentation for the new tabs,
+  reset behavior, CLI/IPC control, and dynamic theme support.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added
@@ -58,4 +98,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `gpui` and `gpui_platform` dependencies with Linux Wayland/X11 support.
 - CI installs the Linux development libraries required to build GPUI.
 
+[0.2.0]: https://github.com/vergiLgood1/swara/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vergiLgood1/swara/releases/tag/v0.1.0

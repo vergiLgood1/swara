@@ -101,7 +101,7 @@ Download the latest Linux archive and its checksum from the
 install the binary, desktop entry, and icon for the current user:
 
 ```bash
-VERSION=v0.1.0
+VERSION=v0.2.0
 curl -LO "https://github.com/vergiLgood1/swara/releases/download/${VERSION}/swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
 curl -LO "https://github.com/vergiLgood1/swara/releases/download/${VERSION}/swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz.sha256"
 sha256sum -c "swara-${VERSION}-x86_64-unknown-linux-gnu.tar.gz.sha256"
