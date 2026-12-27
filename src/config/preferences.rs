@@ -44,7 +44,6 @@ pub struct Preferences {
     preferred_input: Option<String>,
     restore_preferred_devices: bool,
     tray_enabled: bool,
-    global_shortcuts_enabled: bool,
     visualizer_enabled: bool,
     active_profile: AudioProfile,
     equalizer: EqualizerSettings,
@@ -59,7 +58,6 @@ impl Default for Preferences {
             preferred_input: None,
             restore_preferred_devices: true,
             tray_enabled: true,
-            global_shortcuts_enabled: true,
             visualizer_enabled: true,
             active_profile: AudioProfile::Flat,
             equalizer: EqualizerSettings::default(),
@@ -114,14 +112,6 @@ impl Preferences {
 
     pub fn set_tray_enabled(&mut self, enabled: bool) {
         self.tray_enabled = enabled;
-    }
-
-    pub fn global_shortcuts_enabled(&self) -> bool {
-        self.global_shortcuts_enabled
-    }
-
-    pub fn set_global_shortcuts_enabled(&mut self, enabled: bool) {
-        self.global_shortcuts_enabled = enabled;
     }
 
     pub fn visualizer_enabled(&self) -> bool {
@@ -182,7 +172,6 @@ mod tests {
         assert_eq!(preferences.preferred_input(), None);
         assert!(preferences.restore_preferred_devices());
         assert!(preferences.tray_enabled());
-        assert!(preferences.global_shortcuts_enabled());
     }
 
     #[test]

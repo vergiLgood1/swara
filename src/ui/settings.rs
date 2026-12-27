@@ -3,8 +3,6 @@ use gpui::{ClickEvent, Context, Div, FontWeight, Rgba, Window, div, prelude::*, 
 use crate::app::SwaraApp;
 use crate::audio::DeviceKind;
 use crate::config::Accent;
-use crate::integration::hyprland_snippet_path;
-use crate::ui::components::pill_button;
 use crate::ui::{page_header, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
@@ -90,19 +88,14 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     } else {
         "Disabled".to_string()
     };
-    let shortcuts_detail = if app.preferences().global_shortcuts_enabled() {
-        format!("Hyprland binds: {}", hyprland_snippet_path().display())
-    } else {
-        "Disabled".to_string()
-    };
     let ipc_detail = match app.ipc_error() {
         Some(error) => format!("Unavailable: {error}"),
         None => format!("Listening at {}", app.ipc_socket().display()),
     };
 
-    let mut integration = panel(
+    let integration = panel(
         "Desktop integration",
-        "Tray, global shortcuts, CLI control, and visualizer capture.",
+        "Tray, CLI control, and visualizer capture.",
     )
     .child(toggle_row(
         "tray-toggle",
@@ -114,19 +107,6 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
             |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
                 let enabled = !app.preferences().tray_enabled();
                 app.set_tray_enabled(enabled, cx);
-            },
-        ),
-    ))
-    .child(toggle_row(
-        "shortcuts-toggle",
-        "Global shortcuts",
-        shortcuts_detail,
-        app.preferences().global_shortcuts_enabled(),
-        accent,
-        cx.listener(
-            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
-                let enabled = !app.preferences().global_shortcuts_enabled();
-                app.set_global_shortcuts_enabled(enabled, cx);
             },
         ),
     ))
@@ -157,20 +137,6 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         ),
     ))
     .child(info_row("CLI / IPC", ipc_detail, None));
-
-    if let Some(status) = app.shortcuts_status() {
-        integration = integration.child(info_row("Shortcuts export", status.to_string(), None));
-    }
-    integration = integration.child(div().flex().justify_end().child(pill_button(
-        "write-hyprland-shortcuts",
-        "Write Hyprland binds",
-        accent,
-        cx.listener(
-            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
-                app.write_shortcuts(cx);
-            },
-        ),
-    )));
 
     let shortcuts = panel(
         "Keyboard shortcuts",

@@ -8,9 +8,7 @@ use swara::app::{
     ShowRecording, ShowSettings, SwaraApp,
 };
 use swara::assets::Assets;
-use swara::integration::{
-    IpcCommand, hyprland_shortcut_config, send_command, write_hyprland_snippet,
-};
+use swara::integration::{IpcCommand, send_command};
 
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
@@ -71,9 +69,6 @@ fn run_cli(args: &[String]) -> i32 {
             println!("swara {}", env!("CARGO_PKG_VERSION"));
             return 0;
         }
-        Some("shortcuts") => {
-            return run_shortcuts_cli(&args[1..]);
-        }
         _ => {}
     }
 
@@ -95,33 +90,6 @@ fn run_cli(args: &[String]) -> i32 {
         Err(error) => {
             eprintln!("error: {error}");
             1
-        }
-    }
-}
-
-fn run_shortcuts_cli(args: &[String]) -> i32 {
-    match args.first().map(String::as_str) {
-        Some("print") => {
-            print!("{}", hyprland_shortcut_config());
-            0
-        }
-        Some("write") => match write_hyprland_snippet() {
-            Ok(path) => {
-                println!("Wrote Hyprland shortcut bindings to {}", path.display());
-                println!(
-                    "Add this line to hyprland.conf: source = {}",
-                    path.display()
-                );
-                0
-            }
-            Err(error) => {
-                eprintln!("error: cannot write Hyprland shortcut bindings: {error}");
-                1
-            }
-        },
-        _ => {
-            eprintln!("error: usage: swara shortcuts <print|write>");
-            2
         }
     }
 }
@@ -148,8 +116,6 @@ Commands:
   effects clarity <gain-db>      Set clarity boost in dB (0 to 12)
   history                        Show recorded device and stream history
   quit                           Ask Swara to exit
-  shortcuts print                Print Hyprland key bindings
-  shortcuts write                Write Hyprland key bindings snippet
   help                           Show this help
 
 Options:

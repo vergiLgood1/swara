@@ -69,7 +69,6 @@ pub struct SwaraApp {
     ipc_error: Option<String>,
     tray: TrayController,
     action_tx: Sender<IpcCommand>,
-    shortcuts_status: Option<String>,
 }
 
 impl SwaraApp {
@@ -177,7 +176,6 @@ impl SwaraApp {
             ipc_error,
             tray,
             action_tx,
-            shortcuts_status: None,
         }
     }
 
@@ -231,10 +229,6 @@ impl SwaraApp {
 
     pub fn tray_running(&self) -> bool {
         self.tray.is_running()
-    }
-
-    pub fn shortcuts_status(&self) -> Option<&str> {
-        self.shortcuts_status.as_deref()
     }
 
     pub fn dsp_running(&self) -> bool {
@@ -454,31 +448,6 @@ impl SwaraApp {
             self.save_preferences();
             cx.notify();
         }
-    }
-
-    pub fn set_global_shortcuts_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        if self.preferences.global_shortcuts_enabled() != enabled {
-            self.preferences.set_global_shortcuts_enabled(enabled);
-            if enabled && let Err(error) = self.write_shortcuts_file() {
-                self.shortcuts_status = Some(error);
-            }
-            self.save_preferences();
-            cx.notify();
-        }
-    }
-
-    pub fn write_shortcuts(&mut self, cx: &mut Context<Self>) {
-        self.shortcuts_status = Some(match self.write_shortcuts_file() {
-            Ok(path) => format!("Saved Hyprland binds to {path}"),
-            Err(error) => error,
-        });
-        cx.notify();
-    }
-
-    fn write_shortcuts_file(&self) -> Result<String, String> {
-        let path = crate::integration::write_hyprland_snippet()
-            .map_err(|error| format!("Cannot write Hyprland shortcut snippet: {error}"))?;
-        Ok(path.display().to_string())
     }
 
     pub fn set_visualizer_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {

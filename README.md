@@ -174,7 +174,8 @@ the filter chain and moves streams back to the default output.
 
 ### CLI and desktop integration
 
-Control a running Swara instance from a terminal or Hyprland bind:
+Control a running Swara instance from a terminal, launcher, or your own
+Hyprland/Caelestia Lua bind:
 
 ```bash
 swara status
@@ -183,11 +184,13 @@ swara mute
 swara volume up
 swara profile set music
 swara dsp on
-swara shortcuts write
 ```
 
-See [Caelestia Shell and Hyprland integration](docs/CAELESTIA.md) for the
-shortcut snippet, quick-action script, and Caelestia notes.
+Swara ships no automatic Hyprland binds, so it does not conflict with
+Caelestia's media-key or window-management bindings.
+
+See [Caelestia Shell and Hyprland integration](docs/CAELESTIA.md) for manual
+bind syntax, the optional quick-action script, and Caelestia notes.
 
 ### Keyboard shortcuts
 
@@ -209,7 +212,7 @@ Shortcuts apply while the Swara window is focused.
 | Audio server    | PipeWire + `libpipewire-module-filter-chain`      |
 | Audio interface | PulseAudio protocol via `pipewire-pulse`          |
 | DSP / FFT       | PipeWire filter chain, `rustfft`                  |
-| Desktop         | Hyprland binds, system tray (`ksni`), Unix IPC     |
+| Desktop         | System tray (`ksni`), Unix IPC, Caelestia/Hyprland CLI |
 | Concurrency     | GPUI executor, worker/event threads, `async-channel` |
 | Serialization   | Serde + JSON under `~/.config/swara/`             |
 | Build           | Cargo                                             |
@@ -223,7 +226,7 @@ src/
 ├── config/      preferences, device/stream history, and JSON config store
 ├── dsp/         equalizer/effects models, audio profiles, filter-chain manager,
 │                and FFT spectrum visualizer
-├── integration/ Unix-socket IPC/CLI server, system tray, Hyprland shortcuts
+├── integration/ Unix-socket IPC/CLI server and system tray
 ├── state/       AudioState with optimistic updates and error tracking
 ├── ui/          GPUI views, reusable components, shell, and theme tokens
 ├── app.rs       root view, actions, persistence, DSP/tray/IPC wiring
@@ -250,7 +253,7 @@ cargo build --workspace --locked
 ## Documentation
 
 - [Product Requirements](docs/PRD.md) — scope, UI direction, architecture, and roadmap.
-- [Caelestia & Hyprland Integration](docs/CAELESTIA.md) — tray, global shortcuts, CLI IPC, and quick actions.
+- [Caelestia & Hyprland Integration](docs/CAELESTIA.md) — tray, CLI IPC, manual bind notes, and quick-action helper.
 - [Changelog](CHANGELOG.md) — notable changes by release.
 - [Contributing Guide](CONTRIBUTING.md) — development workflow and expectations.
 - [Code of Conduct](CODE_OF_CONDUCT.md) — community standards.

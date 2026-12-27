@@ -1,7 +1,27 @@
 # Caelestia Shell and Hyprland Integration
 
-Swara ships a CLI/IPC client and a Hyprland key-binding exporter so audio
-actions can be triggered from Caelestia Shell and global desktop shortcuts.
+Swara provides a CLI/IPC client, a system tray icon, and a desktop entry that
+work alongside Caelestia Shell and Hyprland. Swara does **not** install or
+export global Hyprland key bindings, so it cannot overwrite existing binds.
+
+## Why no automatic key bindings?
+
+Caelestia Shell already owns the hardware media keys. In particular, its
+Hyprland keybind configuration binds `XF86Audio*` to `wpctl` and uses
+`SUPER + SHIFT + arrow keys` to move windows. Generating bindings such as
+`SUPER SHIFT, UP` or `SUPER SHIFT, DOWN` would conflict with those binds.
+
+Modern Caelestia uses Lua configuration rather than `hyprland.conf` includes.
+Its `~/.config/caelestia/hypr-user.lua` is loaded after the default keybinds,
+so any custom bind belongs there. Swara intentionally ships no fixed keys;
+choose an unused key yourself if you want a manual bind, for example:
+
+```lua
+hl.bind("SUPER + ALT + Y", hl.dsp.exec_cmd("swara show"))
+```
+
+Check your existing binds before adding one, and do not bind volume keys that
+Caelestia or Hyprland already handles.
 
 ## CLI control
 
@@ -25,36 +45,17 @@ swara quit
 
 `swara --help` lists all commands and argument ranges.
 
-## Hyprland global shortcuts
-
-Write the bindings snippet:
-
-```bash
-swara shortcuts write
-```
-
-This creates `~/.config/swara/hyprland-shortcuts.conf` with:
-
-| Key binding        | Action                         |
-| ------------------ | ------------------------------ |
-| `SUPER SHIFT, A`   | Focus the Swara window         |
-| `SUPER SHIFT, M`   | Toggle default output mute     |
-| `SUPER SHIFT, UP`  | Increase default output volume |
-| `SUPER SHIFT, DOWN`| Decrease default output volume |
-| `SUPER SHIFT, P`   | Cycle audio profile            |
-
-Source it from `~/.config/hypr/hyprland.conf`:
-
-```ini
-source = ~/.config/swara/hyprland-shortcuts.conf
-```
-
-The Settings tab can also write the snippet using **Write Hyprland binds**.
-Edit the keys in the generated file if they conflict with existing bindings.
-
 ## Caelestia Shell quick actions
 
-`scripts/swara-caelestia-toggle.sh` wraps the CLI for quick actions:
+Caelestia's built-in Quick Toggles card renders a fixed set of shell toggles
+for Wi-Fi, Bluetooth, microphone, settings, game mode, wallpaper playback, Do
+Not Disturb, and VPN. It does not register arbitrary third-party toggle IDs
+from `~/.config/caelestia/shell.json`. Swara therefore does not inject itself
+into that card or ship conflicting shortcut presets.
+
+Use the tray icon, the `Swara` desktop entry, or the CLI for quick access. An
+optional helper script wraps common CLI actions for custom launchers or shell
+commands:
 
 ```bash
 install -Dm755 scripts/swara-caelestia-toggle.sh ~/.local/bin/swara-caelestia-toggle
@@ -63,31 +64,14 @@ swara-caelestia-toggle profile
 swara-caelestia-toggle dsp
 ```
 
-Caelestia's built-in Quick Toggles card renders a fixed set of shell toggles
-for Wi-Fi, Bluetooth, microphone, settings, game mode, wallpaper playback, Do
-Not Disturb, and VPN. It does not load arbitrary third-party toggle IDs from
-`~/.config/caelestia/shell.json` alone. Use Hyprland binds for Swara actions,
-or call the script from a custom shell command / launcher entry. For quick
-access from the launcher, Swara's desktop entry is named `Swara` and can also
-be started with `gtk-launch swara`.
-
-Suggested binds:
-
-```ini
-bind = SUPER SHIFT, A, exec, swara show
-bind = SUPER SHIFT, M, exec, swara-caelestia-toggle mute
-bind = SUPER SHIFT, P, exec, swara-caelestia-toggle profile
-bind = SUPER SHIFT, D, exec, swara-caelestia-toggle dsp
-```
-
 ## Desktop integration settings
 
 The Settings tab exposes:
 
 - **System tray** — left-click opens Swara, scroll adjusts default output
   volume, and the menu offers volume, mute, profile, and quit actions.
-- **Global shortcuts** — enables writing the Hyprland binds snippet.
 - **Spectrum visualizer** — toggles monitor capture while the DSP & EQ tab is
   open.
 - **Restore preferred devices** — re-selects the last default output/input
   after reconnect.
+- **CLI / IPC** — shows the active Unix socket path for external control.
