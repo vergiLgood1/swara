@@ -52,10 +52,11 @@ sit alongside Caelestia Shell and Hyprland.
 - **Device and stream history** — browse previously seen devices and
   application streams, persisted across restarts.
 - **Persistent preferences** — active profile, equalizer/effects state,
-  accent, preferred output/input devices, and integration toggles are saved
-  under `~/.config/swara/`. Reset saved device memory or all settings from the
-  Settings tab or with `swara reset devices` / `swara reset all`. Reset returns
-  the default speaker and microphone to the machine's built-in audio.
+  theme mode, accent, preferred output/input devices, and integration toggles
+  are saved under `~/.config/swara/`. Reset saved device memory or all settings
+  from the Settings tab or with `swara reset devices` / `swara reset all`.
+  Reset returns the default speaker and microphone to the machine's built-in
+  audio.
 - **Tray and CLI control** — system tray icon with quick actions plus a
   `swara` CLI/IPC client for Hyprland and Caelestia Shell integration.
 - **Live updates** — PulseAudio subscription events refresh devices, streams,
@@ -66,8 +67,10 @@ sit alongside Caelestia Shell and Hyprland.
   restarts; the event listener reconnects in the background.
 - **Keyboard-first navigation** — switch tabs, cycle views, refresh audio
   state, and quit without leaving the keyboard.
-- **Caelestia-inspired interface** — dark palette, accent color swatches
-  (Violet, Teal, Rose, Sky), responsive layout, and clear empty/error states.
+- **Dynamic Caelestia theme** — follows the active Caelestia Shell colour
+  scheme and refreshes automatically when it changes. The built-in Swara dark
+  palette with accent swatches (Violet, Teal, Rose, Sky) remains available in
+  Settings; the interface also adapts to light Caelestia schemes.
 - **Desktop ready** — ships with a `.desktop` entry, scalable SVG icon, and
   `StartupWMClass=swara` matching the Wayland `app_id`.
 

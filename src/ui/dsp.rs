@@ -5,7 +5,7 @@ use crate::dsp::{AudioProfile, EQ_BAND_LABELS, MAX_BOOST_DB, MAX_GAIN_DB, MIN_GA
 use crate::ui::{page_header, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
-    let accent = app.preferences().accent().color();
+    let accent = theme::accent();
     let active_profile = app.preferences().active_profile();
     let eq_enabled = app.preferences().equalizer().enabled;
     let visualizer_enabled = app.preferences().visualizer_enabled();

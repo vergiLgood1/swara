@@ -36,10 +36,30 @@ impl Accent {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    Swara,
+    #[default]
+    Caelestia,
+}
+
+impl ThemeMode {
+    pub const ALL: [ThemeMode; 2] = [Self::Caelestia, Self::Swara];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Swara => "Swara",
+            Self::Caelestia => "Caelestia",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     accent: Accent,
+    theme_mode: ThemeMode,
     preferred_output: Option<String>,
     preferred_input: Option<String>,
     restore_preferred_devices: bool,
@@ -54,6 +74,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             accent: Accent::Violet,
+            theme_mode: ThemeMode::Caelestia,
             preferred_output: None,
             preferred_input: None,
             restore_preferred_devices: true,
@@ -73,6 +94,14 @@ impl Preferences {
 
     pub fn set_accent(&mut self, accent: Accent) {
         self.accent = accent;
+    }
+
+    pub fn theme_mode(&self) -> ThemeMode {
+        self.theme_mode
+    }
+
+    pub fn set_theme_mode(&mut self, mode: ThemeMode) {
+        self.theme_mode = mode;
     }
 
     pub fn preferred_output(&self) -> Option<&str> {
@@ -165,7 +194,7 @@ impl Preferences {
 
 #[cfg(test)]
 mod tests {
-    use super::{Accent, Preferences};
+    use super::{Accent, Preferences, ThemeMode};
     use crate::audio::DeviceKind;
     use crate::dsp::{AudioProfile, MAX_GAIN_DB};
 
@@ -174,6 +203,7 @@ mod tests {
         let preferences = Preferences::default();
 
         assert_eq!(preferences.accent(), Accent::Violet);
+        assert_eq!(preferences.theme_mode(), ThemeMode::Caelestia);
         assert_eq!(preferences.preferred_output(), None);
         assert_eq!(preferences.preferred_input(), None);
         assert!(preferences.restore_preferred_devices());

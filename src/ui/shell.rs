@@ -5,7 +5,7 @@ use crate::ui::components::pill_button;
 use crate::ui::{Tab, devices, dsp, history, playback, recording, settings, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
-    let accent = app.preferences().accent().color();
+    let accent = theme::accent();
     let active_tab = app.active_tab();
     let backend_name = app.audio().backend_name();
     let has_error = app.audio().last_error().is_some();

@@ -47,6 +47,30 @@ swara quit
 
 `swara --help` lists all commands and argument ranges.
 
+## Dynamic theme
+
+Swara follows the active Caelestia Shell colour scheme by default. It reads
+the live scheme written by Caelestia in this order:
+
+1. `$XDG_STATE_HOME/caelestia/scheme.json` (default
+   `~/.local/state/caelestia/scheme.json`) — the file watched by Caelestia
+   Shell.
+2. `$XDG_CONFIG_HOME/caelestia/scheme/current.lua` (default
+   `~/.config/caelestia/scheme/current.lua`).
+3. `$XDG_CONFIG_HOME/hypr/scheme/current.lua` (default
+   `~/.config/hypr/scheme/current.lua`).
+
+Swara polls the active scheme file and updates its palette automatically when
+you change the scheme, mode (dark/light), or variant with `caelestia scheme
+set`. Background, surfaces, borders, text, accent, success, and error colours
+are mapped from the Caelestia/Material 3 palette. If no valid Caelestia scheme
+is found, Swara falls back to its built-in dark palette.
+
+In **Settings → Appearance**, choose **Caelestia** to follow the shell scheme
+or **Swara** to use the built-in dark palette with the Violet, Teal, Rose, or
+Sky accent. The Settings panel shows the active Caelestia scheme, mode,
+variant, and source file.
+
 ## Caelestia Shell quick actions
 
 Caelestia's built-in Quick Toggles card renders a fixed set of shell toggles
@@ -70,6 +94,8 @@ swara-caelestia-toggle dsp
 
 The Settings tab exposes:
 
+- **Appearance** — choose the dynamic Caelestia scheme or the built-in Swara
+  palette with a fixed accent color.
 - **System tray** — left-click opens Swara, scroll adjusts default output
   volume, and the menu offers volume, mute, profile, and quit actions.
 - **Spectrum visualizer** — toggles monitor capture while the DSP & EQ tab is

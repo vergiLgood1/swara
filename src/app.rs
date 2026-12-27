@@ -10,7 +10,7 @@ use crate::audio::{
     AudioService, AudioSnapshot, AudioUpdate, DeviceKind, MAX_VOLUME, MIN_VOLUME,
     builtin_device_target,
 };
-use crate::config::{Accent, AudioHistory, ConfigStore, Preferences, now_unix_secs};
+use crate::config::{Accent, AudioHistory, ConfigStore, Preferences, ThemeMode, now_unix_secs};
 use crate::dsp::{
     AudioProfile, DSP_SINK_NAME, EQ_BAND_COUNT, FilterChainManager, VisualizerController,
     dsp_is_active,
@@ -18,7 +18,7 @@ use crate::dsp::{
 use crate::integration::{IpcCommand, IpcServer, TrayController, ipc_socket_path};
 use crate::state::AudioState;
 use crate::ui::components::{SliderHandle, SliderHandlers, volume_slider};
-use crate::ui::{self, Tab};
+use crate::ui::{self, Tab, theme};
 
 actions!(
     swara,
@@ -39,6 +39,7 @@ actions!(
 const VOLUME_STEP: f32 = 0.05;
 const DSP_ROUTE_RETRY: Duration = Duration::from_millis(300);
 const VISUALIZER_REFRESH: Duration = Duration::from_millis(60);
+const THEME_REFRESH: Duration = Duration::from_millis(500);
 const BUILTIN_RESET_RETRY: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +82,7 @@ pub struct SwaraApp {
     ipc_error: Option<String>,
     tray: TrayController,
     action_tx: Sender<IpcCommand>,
+    scheme_watcher: theme::SchemeWatcher,
 }
 
 impl SwaraApp {
@@ -94,6 +96,7 @@ impl SwaraApp {
         let history = store.load_history();
         let filter_chain = FilterChainManager::new(store.directory().to_path_buf());
         let visualizer = VisualizerController::new();
+        let scheme_watcher = theme::SchemeWatcher::new();
         let (action_tx, action_rx) = async_channel::unbounded::<IpcCommand>();
 
         let (ipc_server, ipc_error) = match IpcServer::start(None) {
@@ -146,6 +149,21 @@ impl SwaraApp {
         })
         .detach();
 
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(THEME_REFRESH).await;
+                let updated = this.update(cx, |app, cx| {
+                    if app.refresh_theme_scheme() {
+                        cx.notify();
+                    }
+                });
+                if updated.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+
         if let Some(server) = &ipc_server {
             let requests = server.subscribe();
             cx.spawn(async move |this, cx| {
@@ -171,7 +189,7 @@ impl SwaraApp {
         })
         .detach();
 
-        Self {
+        let app = Self {
             audio,
             service,
             preferences,
@@ -192,7 +210,10 @@ impl SwaraApp {
             ipc_error,
             tray,
             action_tx,
-        }
+            scheme_watcher,
+        };
+        app.apply_theme();
+        app
     }
 
     pub fn focus_handle(&self) -> &FocusHandle {
@@ -209,6 +230,7 @@ impl SwaraApp {
 
     pub fn refresh_audio(&mut self, cx: &mut Context<Self>) {
         self.service.refresh();
+        self.refresh_theme_scheme();
         cx.notify();
     }
 
@@ -253,6 +275,35 @@ impl SwaraApp {
 
     pub fn visualizer_bands(&self) -> Vec<f32> {
         self.visualizer.bands()
+    }
+
+    pub fn caelestia_scheme(&self) -> Option<&theme::CaelestiaScheme> {
+        self.scheme_watcher.scheme()
+    }
+
+    fn apply_theme(&self) {
+        let fallback_accent = self.preferences.accent().color();
+        let palette = match self.preferences.theme_mode() {
+            ThemeMode::Swara => theme::Palette::builtin(fallback_accent),
+            ThemeMode::Caelestia => self
+                .scheme_watcher
+                .scheme()
+                .map(|scheme| theme::Palette::from_caelestia(scheme, fallback_accent))
+                .unwrap_or_else(|| theme::Palette::builtin(fallback_accent)),
+        };
+        theme::set_palette(palette);
+    }
+
+    fn refresh_theme_scheme(&mut self) -> bool {
+        if !self.scheme_watcher.refresh() {
+            return false;
+        }
+        if self.preferences.theme_mode() == ThemeMode::Caelestia {
+            self.apply_theme();
+            true
+        } else {
+            false
+        }
     }
 
     fn record_history(&mut self, snapshot: &AudioSnapshot) {
@@ -558,6 +609,19 @@ impl SwaraApp {
     pub fn set_accent(&mut self, accent: Accent, cx: &mut Context<Self>) {
         if self.preferences.accent() != accent {
             self.preferences.set_accent(accent);
+            self.apply_theme();
+            self.save_preferences();
+            cx.notify();
+        }
+    }
+
+    pub fn set_theme_mode(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
+        if self.preferences.theme_mode() != mode {
+            self.preferences.set_theme_mode(mode);
+            if mode == ThemeMode::Caelestia {
+                self.scheme_watcher.refresh();
+            }
+            self.apply_theme();
             self.save_preferences();
             cx.notify();
         }
@@ -635,6 +699,7 @@ impl SwaraApp {
         self.history = AudioHistory::default();
         self.preferred_restore_attempted = false;
         self.config_error = None;
+        self.apply_theme();
         if self.preferences.tray_enabled() {
             self.tray.start(self.action_tx.clone());
         } else {
@@ -901,7 +966,7 @@ impl SwaraApp {
         value: f32,
         muted: bool,
     ) -> Stateful<Div> {
-        let accent = self.preferences.accent().color();
+        let accent = theme::accent();
         let handle = SliderHandle::new();
         let id = match &target {
             SliderTarget::Device(id) => format!("volume-device-{id}"),
@@ -964,7 +1029,7 @@ impl SwaraApp {
         value: f32,
         muted: bool,
     ) -> Stateful<Div> {
-        let accent = self.preferences.accent().color();
+        let accent = theme::accent();
         let handle = SliderHandle::new();
         let id = format!("channel-device-{device_id}-{channel}");
         let target = SliderTarget::Channel { device_id, channel };

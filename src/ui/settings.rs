@@ -2,25 +2,76 @@ use gpui::{ClickEvent, Context, Div, FontWeight, Rgba, Window, div, prelude::*, 
 
 use crate::app::SwaraApp;
 use crate::audio::DeviceKind;
-use crate::config::Accent;
+use crate::config::{Accent, ThemeMode};
 use crate::ui::components::pill_button;
 use crate::ui::{page_header, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     let current = app.preferences().accent();
-    let accent = current.color();
+    let theme_mode = app.preferences().theme_mode();
+    let accent = theme::accent();
 
-    let swatches = div().flex().flex_wrap().gap(px(10.0)).children(
-        Accent::ALL
+    let theme_options = div().flex().flex_col().gap(px(8.0)).children(
+        ThemeMode::ALL
             .into_iter()
-            .map(|choice| accent_swatch(choice, choice == current, cx)),
+            .map(|mode| theme_option(mode, mode == theme_mode, cx)),
     );
 
-    let appearance = panel(
+    let mut appearance = panel(
         "Appearance",
-        "Accent color for active controls and highlights.",
+        "Theme source and accent color for active controls and highlights.",
     )
-    .child(swatches);
+    .child(theme_options);
+
+    match theme_mode {
+        ThemeMode::Caelestia => {
+            if let Some(scheme) = app.caelestia_scheme() {
+                let detail = if scheme.variant().is_empty() {
+                    format!("{} · {}", scheme.name(), scheme.mode())
+                } else {
+                    format!(
+                        "{} · {} · {}",
+                        scheme.name(),
+                        scheme.mode(),
+                        scheme.variant()
+                    )
+                };
+                appearance = appearance
+                    .child(info_row("Scheme", detail, None))
+                    .child(info_row(
+                        "Source",
+                        scheme.source().display().to_string(),
+                        None,
+                    ));
+            } else {
+                appearance = appearance.child(info_row(
+                    "Scheme",
+                    "Fallback — Caelestia scheme not found".to_string(),
+                    Some(theme::text_muted()),
+                ));
+            }
+        }
+        ThemeMode::Swara => {
+            let swatches = div().flex().flex_wrap().gap(px(10.0)).children(
+                Accent::ALL
+                    .into_iter()
+                    .map(|choice| accent_swatch(choice, choice == current, cx)),
+            );
+            appearance = appearance.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(theme::text_faint())
+                            .child("Accent color"),
+                    )
+                    .child(swatches),
+            );
+        }
+    }
 
     let (status_label, status_color) = if app.audio().is_unavailable() {
         ("Unavailable", theme::danger())
@@ -287,6 +338,108 @@ fn toggle_row(
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(if enabled { accent } else { theme::text_faint() })
                 .child(if enabled { "On" } else { "Off" }),
+        )
+}
+
+fn theme_option(
+    mode: ThemeMode,
+    selected: bool,
+    cx: &mut Context<SwaraApp>,
+) -> gpui::Stateful<Div> {
+    let accent = theme::accent();
+    let (title, detail) = match mode {
+        ThemeMode::Caelestia => (
+            "Caelestia",
+            "Follow the active Caelestia Shell colour scheme automatically.",
+        ),
+        ThemeMode::Swara => (
+            "Swara",
+            "Use the built-in dark palette with a fixed accent color.",
+        ),
+    };
+    let border = if selected {
+        accent.opacity(0.6)
+    } else {
+        theme::border()
+    };
+    let background = if selected {
+        accent.opacity(0.12)
+    } else {
+        theme::surface_raised()
+    };
+
+    div()
+        .id(format!("theme-{}", mode.label()))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.0))
+        .p(px(12.0))
+        .rounded(px(12.0))
+        .bg(background)
+        .border_1()
+        .border_color(border)
+        .cursor_pointer()
+        .hover(move |style| style.border_color(accent.opacity(0.6)))
+        .on_click(cx.listener(
+            move |app: &mut SwaraApp,
+                  _: &ClickEvent,
+                  _: &mut Window,
+                  cx: &mut Context<SwaraApp>| {
+                app.set_theme_mode(mode, cx);
+            },
+        ))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(3.0))
+                .min_w(px(0.0))
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(if selected {
+                            theme::text()
+                        } else {
+                            theme::text_muted()
+                        })
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(theme::text_muted())
+                        .child(detail),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(24.0))
+                .px(px(10.0))
+                .rounded_full()
+                .bg(if selected {
+                    accent.opacity(0.18)
+                } else {
+                    theme::surface_hover()
+                })
+                .border_1()
+                .border_color(if selected {
+                    accent.opacity(0.55)
+                } else {
+                    theme::border()
+                })
+                .text_size(px(11.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if selected {
+                    accent
+                } else {
+                    theme::text_faint()
+                })
+                .child(if selected { "Active" } else { "Select" }),
         )
 }
 

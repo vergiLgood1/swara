@@ -141,6 +141,7 @@ mod tests {
         let store = ConfigStore::with_dir(&directory);
         let mut preferences = Preferences::default();
         preferences.set_accent(crate::config::Accent::Teal);
+        preferences.set_theme_mode(crate::config::ThemeMode::Swara);
         preferences.set_preferred_device(DeviceKind::Output, Some("output-headphones"));
         preferences.set_restore_preferred_devices(false);
         preferences.apply_audio_profile(crate::dsp::AudioProfile::Music);

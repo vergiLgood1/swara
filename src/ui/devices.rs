@@ -6,7 +6,7 @@ use crate::ui::controls::device_card_for;
 use crate::ui::{audio_placeholder, empty_state, page_header, section_title, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
-    let accent = app.preferences().accent().color();
+    let accent = theme::accent();
     let outputs = app.audio().outputs();
     let inputs = app.audio().inputs();
 
