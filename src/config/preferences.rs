@@ -106,6 +106,12 @@ impl Preferences {
         self.restore_preferred_devices = enabled;
     }
 
+    pub fn clear_preferred_devices(&mut self) {
+        self.preferred_output = None;
+        self.preferred_input = None;
+        self.restore_preferred_devices = true;
+    }
+
     pub fn tray_enabled(&self) -> bool {
         self.tray_enabled
     }
@@ -196,6 +202,20 @@ mod tests {
             preferences.preferred_device(DeviceKind::Input),
             Some("input-mic")
         );
+    }
+
+    #[test]
+    fn clears_preferred_devices_back_to_automatic() {
+        let mut preferences = Preferences::default();
+        preferences.set_preferred_device(DeviceKind::Output, Some("output-speakers"));
+        preferences.set_preferred_device(DeviceKind::Input, Some("input-mic"));
+        preferences.set_restore_preferred_devices(false);
+
+        preferences.clear_preferred_devices();
+
+        assert_eq!(preferences.preferred_device(DeviceKind::Output), None);
+        assert_eq!(preferences.preferred_device(DeviceKind::Input), None);
+        assert!(preferences.restore_preferred_devices());
     }
 
     #[test]

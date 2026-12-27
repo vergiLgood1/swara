@@ -67,6 +67,9 @@ pub(super) fn cards(cards: &[CardInfo]) -> Vec<AudioCard> {
             let is_bluetooth = id.starts_with("bluez_card.")
                 || prop_string(&card.props, Prop::DeviceBus)
                     .is_some_and(|bus| bus.eq_ignore_ascii_case("bluetooth"));
+            let is_builtin = prop_string(&card.props, Prop::DeviceFormFactor)
+                .is_some_and(|form_factor| form_factor.eq_ignore_ascii_case("internal"))
+                || name.to_ascii_lowercase().contains("built-in");
             AudioCard {
                 id,
                 name,
@@ -86,13 +89,14 @@ pub(super) fn cards(cards: &[CardInfo]) -> Vec<AudioCard> {
                             .as_deref()
                             .and_then(non_empty_string)
                             .unwrap_or_else(|| cstr_to_string(profile.name.as_c_str())),
-                        available: profile.available != 1,
+                        available: profile.available == 1,
                         sinks: profile.num_sinks,
                         sources: profile.num_sources,
                         priority: profile.priority,
                     })
                     .collect(),
                 is_bluetooth,
+                is_builtin,
             }
         })
         .collect()
@@ -329,7 +333,7 @@ mod tests {
             profiles: vec![pulseaudio::protocol::CardProfileInfo {
                 name: CString::new("a2dp-sink").unwrap(),
                 description: Some(CString::new("A2DP Sink").unwrap()),
-                available: 2,
+                available: 1,
                 num_sinks: 1,
                 num_sources: 0,
                 priority: 20,
@@ -344,12 +348,58 @@ mod tests {
 
         assert_eq!(mapped_cards[0].name, "Headphones");
         assert!(mapped_cards[0].is_bluetooth());
+        assert!(!mapped_cards[0].is_builtin());
         assert_eq!(mapped_cards[0].active_profile.as_deref(), Some("a2dp-sink"));
         assert!(mapped_cards[0].profiles[0].available);
         assert_eq!(
             mapped_device.card_id.as_deref(),
             Some("bluez_card.41_42_BC_DC_A0_F6")
         );
+    }
+
+    #[test]
+    fn maps_builtin_cards_and_hides_unavailable_profiles() {
+        let mut props = Props::new();
+        props.set(Prop::DeviceDescription, c"Built-in Audio");
+        props.set(Prop::DeviceFormFactor, c"internal");
+        let card = pulseaudio::protocol::CardInfo {
+            index: 6,
+            name: CString::new("alsa_card.pci-0000_00_1f.3").unwrap(),
+            props,
+            owner_module_index: None,
+            driver: None,
+            ports: Vec::new(),
+            profiles: vec![
+                pulseaudio::protocol::CardProfileInfo {
+                    name: CString::new("output:analog-stereo+input:analog-stereo").unwrap(),
+                    description: Some(CString::new("Analog Stereo Duplex").unwrap()),
+                    available: 1,
+                    num_sinks: 1,
+                    num_sources: 1,
+                    priority: 6565,
+                },
+                pulseaudio::protocol::CardProfileInfo {
+                    name: CString::new("output:hdmi-stereo").unwrap(),
+                    description: Some(CString::new("Digital Stereo (HDMI) Output").unwrap()),
+                    available: 2,
+                    num_sinks: 1,
+                    num_sources: 0,
+                    priority: 5900,
+                },
+            ],
+            active_profile: Some(CString::new("output:hdmi-stereo").unwrap()),
+        };
+
+        let mapped = cards(&[card]);
+        let profiles = mapped[0]
+            .available_profiles()
+            .map(|profile| profile.name.as_str())
+            .collect::<Vec<_>>();
+
+        assert!(mapped[0].is_builtin());
+        assert!(mapped[0].profiles[0].available);
+        assert!(!mapped[0].profiles[1].available);
+        assert_eq!(profiles, vec!["output:analog-stereo+input:analog-stereo"]);
     }
 
     #[test]

@@ -32,6 +32,8 @@ pub enum IpcCommand {
     EffectsBass { gain_db: f32 },
     EffectsClarity { gain_db: f32 },
     History,
+    ResetDevices,
+    ResetAll,
 }
 
 impl IpcCommand {
@@ -79,6 +81,8 @@ impl IpcCommand {
                 Ok(Self::EffectsClarity { gain_db })
             }
             ("history", []) => Ok(Self::History),
+            ("reset", ["devices"]) => Ok(Self::ResetDevices),
+            ("reset", ["all"]) | ("reset", []) => Ok(Self::ResetAll),
             _ => Err(format!("unknown command: {line}")),
         }
     }
@@ -297,6 +301,13 @@ mod tests {
             IpcCommand::parse("effects bass 4"),
             Ok(IpcCommand::EffectsBass { gain_db: 4.0 })
         );
+        assert_eq!(
+            IpcCommand::parse("reset devices"),
+            Ok(IpcCommand::ResetDevices)
+        );
+        assert_eq!(IpcCommand::parse("reset all"), Ok(IpcCommand::ResetAll));
+        assert_eq!(IpcCommand::parse("reset"), Ok(IpcCommand::ResetAll));
+        assert!(IpcCommand::parse("reset unknown").is_err());
         assert!(IpcCommand::parse("").is_err());
         assert!(IpcCommand::parse("unknown").is_err());
         assert!(IpcCommand::parse("eq x 4").is_err());

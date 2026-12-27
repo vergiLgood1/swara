@@ -115,6 +115,8 @@ Commands:
   effects bass <gain-db>         Set bass boost in dB (0 to 12)
   effects clarity <gain-db>      Set clarity boost in dB (0 to 12)
   history                        Show recorded device and stream history
+  reset devices                  Clear device memory and select built-in audio
+  reset all                      Reset settings and select built-in audio
   quit                           Ask Swara to exit
   help                           Show this help
 

@@ -40,6 +40,8 @@ swara dsp on
 swara eq 0 3.5
 swara effects bass 4
 swara history
+swara reset devices
+swara reset all
 swara quit
 ```
 
@@ -75,3 +77,6 @@ The Settings tab exposes:
 - **Restore preferred devices** — re-selects the last default output/input
   after reconnect.
 - **CLI / IPC** — shows the active Unix socket path for external control.
+- **Reset** — clears saved preferred devices and history, or restores all
+  Swara settings and history to defaults. Reset also switches the default
+  speaker and microphone back to the machine's built-in audio.

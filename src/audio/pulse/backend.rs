@@ -774,7 +774,7 @@ mod tests {
                 CardProfileInfo {
                     name: cstr("a2dp-sink"),
                     description: Some(cstr("A2DP Sink")),
-                    available: 2,
+                    available: 1,
                     num_sinks: 1,
                     num_sources: 0,
                     priority: 20,
@@ -782,7 +782,7 @@ mod tests {
                 CardProfileInfo {
                     name: cstr("headset-head-unit"),
                     description: Some(cstr("Headset")),
-                    available: 2,
+                    available: 1,
                     num_sinks: 1,
                     num_sources: 1,
                     priority: 10,
@@ -840,7 +840,7 @@ mod tests {
             profiles: vec![CardProfileInfo {
                 name: cstr("output:analog-stereo"),
                 description: None,
-                available: 2,
+                available: 1,
                 num_sinks: 1,
                 num_sources: 0,
                 priority: 0,

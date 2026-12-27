@@ -74,9 +74,8 @@ fn card_panel(card: &AudioCard, accent: Rgba, cx: &mut Context<SwaraApp>) -> Div
     let card_id = card.id.clone();
     let active_profile = card.active_profile.clone();
     let mut profiles = div().flex().flex_wrap().gap(px(8.0));
-    for profile in &card.profiles {
+    for profile in card.available_profiles() {
         let is_active = active_profile.as_deref() == Some(profile.name.as_str());
-        let available = profile.available;
         let profile_name = profile.name.clone();
         let on_click_card = card_id.clone();
         let on_click = cx.listener(
@@ -105,26 +104,17 @@ fn card_panel(card: &AudioCard, accent: Rgba, cx: &mut Context<SwaraApp>) -> Div
             } else {
                 theme::border()
             })
-            .text_color(if !available {
-                theme::text_faint()
-            } else if is_active {
+            .text_color(if is_active {
                 accent
             } else {
                 theme::text_muted()
             })
             .text_size(px(12.0))
             .font_weight(FontWeight::MEDIUM)
-            .when(available, |element| {
-                element
-                    .cursor_pointer()
-                    .hover(move |style| style.border_color(accent.opacity(0.45)).text_color(accent))
-            })
+            .cursor_pointer()
+            .hover(move |style| style.border_color(accent.opacity(0.45)).text_color(accent))
+            .on_click(on_click)
             .child(profile.description.clone());
-        let chip = if available {
-            chip.on_click(on_click)
-        } else {
-            chip
-        };
         profiles = profiles.child(chip);
     }
 

@@ -43,7 +43,7 @@ sit alongside Caelestia Shell and Hyprland.
   separately on multi-channel output and input devices.
 - **Unified device view** — inspect all known output and input devices plus
   sound cards and Bluetooth profiles, and switch active card/Bluetooth
-  profiles in place.
+  profiles in place. Unavailable card profiles are hidden.
 - **10-band equalizer and effects** — tune 10 EQ bands, bass boost, and clarity
   processing through a PipeWire filter chain, with one-click **Flat**,
   **Gaming**, **Music**, **Voice**, and **Movie** audio profiles.
@@ -53,7 +53,9 @@ sit alongside Caelestia Shell and Hyprland.
   application streams, persisted across restarts.
 - **Persistent preferences** — active profile, equalizer/effects state,
   accent, preferred output/input devices, and integration toggles are saved
-  under `~/.config/swara/`.
+  under `~/.config/swara/`. Reset saved device memory or all settings from the
+  Settings tab or with `swara reset devices` / `swara reset all`. Reset returns
+  the default speaker and microphone to the machine's built-in audio.
 - **Tray and CLI control** — system tray icon with quick actions plus a
   `swara` CLI/IPC client for Hyprland and Caelestia Shell integration.
 - **Live updates** — PulseAudio subscription events refresh devices, streams,
@@ -184,6 +186,7 @@ swara mute
 swara volume up
 swara profile set music
 swara dsp on
+swara reset devices
 ```
 
 Swara ships no automatic Hyprland binds, so it does not conflict with

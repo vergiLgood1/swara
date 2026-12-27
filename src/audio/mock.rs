@@ -106,6 +106,7 @@ impl MockState {
                         },
                     ],
                     is_bluetooth: false,
+                    is_builtin: true,
                 },
                 AudioCard {
                     id: "bluez_card.41_42_BC_DC_A0_F6".into(),
@@ -139,6 +140,7 @@ impl MockState {
                         },
                     ],
                     is_bluetooth: true,
+                    is_builtin: false,
                 },
             ],
         }

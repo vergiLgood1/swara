@@ -3,6 +3,7 @@ use gpui::{ClickEvent, Context, Div, FontWeight, Rgba, Window, div, prelude::*, 
 use crate::app::SwaraApp;
 use crate::audio::DeviceKind;
 use crate::config::Accent;
+use crate::ui::components::pill_button;
 use crate::ui::{page_header, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
@@ -138,6 +139,44 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     ))
     .child(info_row("CLI / IPC", ipc_detail, None));
 
+    let reset = panel(
+        "Reset",
+        "Clear saved device memory or restore defaults, then select built-in speaker and microphone.",
+    )
+    .child(
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_end()
+            .gap(px(8.0))
+            .child(pill_button(
+                "reset-devices",
+                "Reset device memory",
+                accent,
+                cx.listener(
+                    |app: &mut SwaraApp,
+                     _: &ClickEvent,
+                     _: &mut Window,
+                     cx: &mut Context<SwaraApp>| {
+                        app.reset_device_memory(cx);
+                    },
+                ),
+            ))
+            .child(pill_button(
+                "reset-all",
+                "Reset all settings",
+                accent,
+                cx.listener(
+                    |app: &mut SwaraApp,
+                     _: &ClickEvent,
+                     _: &mut Window,
+                     cx: &mut Context<SwaraApp>| {
+                        app.reset_all_settings(cx);
+                    },
+                ),
+            )),
+    );
+
     let shortcuts = panel(
         "Keyboard shortcuts",
         "Available while the Swara window is focused.",
@@ -179,6 +218,7 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         .child(appearance)
         .child(connection)
         .child(integration)
+        .child(reset)
         .child(shortcuts)
         .child(about)
 }

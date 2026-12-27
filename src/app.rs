@@ -6,7 +6,10 @@ use gpui::{
     Window, actions, prelude::*,
 };
 
-use crate::audio::{AudioService, AudioSnapshot, AudioUpdate, DeviceKind, MAX_VOLUME, MIN_VOLUME};
+use crate::audio::{
+    AudioService, AudioSnapshot, AudioUpdate, DeviceKind, MAX_VOLUME, MIN_VOLUME,
+    builtin_device_target,
+};
 use crate::config::{Accent, AudioHistory, ConfigStore, Preferences, now_unix_secs};
 use crate::dsp::{
     AudioProfile, DSP_SINK_NAME, EQ_BAND_COUNT, FilterChainManager, VisualizerController,
@@ -36,6 +39,7 @@ actions!(
 const VOLUME_STEP: f32 = 0.05;
 const DSP_ROUTE_RETRY: Duration = Duration::from_millis(300);
 const VISUALIZER_REFRESH: Duration = Duration::from_millis(60);
+const BUILTIN_RESET_RETRY: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SliderTarget {
@@ -49,6 +53,13 @@ struct ActiveDrag {
     handle: SliderHandle,
 }
 
+#[derive(Default)]
+struct PendingBuiltinReset {
+    profile_attempt: Option<(String, Instant)>,
+    defaults_attempt: Option<Instant>,
+    refresh_attempt: Option<Instant>,
+}
+
 pub struct SwaraApp {
     audio: AudioState,
     service: AudioService,
@@ -57,6 +68,7 @@ pub struct SwaraApp {
     store: ConfigStore,
     config_error: Option<String>,
     preferred_restore_attempted: bool,
+    pending_builtin_reset: Option<PendingBuiltinReset>,
     active_tab: Tab,
     drag: Option<ActiveDrag>,
     focus_handle: FocusHandle,
@@ -120,6 +132,9 @@ impl SwaraApp {
                 cx.background_executor().timer(VISUALIZER_REFRESH).await;
                 let updated = this.update(cx, |app, cx| {
                     app.maintain_dsp_route();
+                    if app.pending_builtin_reset.is_some() {
+                        app.maintain_builtin_reset();
+                    }
                     if app.visualizer.is_running() {
                         cx.notify();
                     }
@@ -164,6 +179,7 @@ impl SwaraApp {
             store,
             config_error: None,
             preferred_restore_attempted: false,
+            pending_builtin_reset: None,
             active_tab: Tab::Playback,
             drag: None,
             focus_handle: cx.focus_handle(),
@@ -240,9 +256,13 @@ impl SwaraApp {
     }
 
     fn record_history(&mut self, snapshot: &AudioSnapshot) {
-        if self.history.record_snapshot(snapshot, now_unix_secs())
-            && let Err(error) = self.store.save_history(&self.history)
-        {
+        if self.history.record_snapshot(snapshot, now_unix_secs()) {
+            self.save_history();
+        }
+    }
+
+    fn save_history(&mut self) {
+        if let Err(error) = self.store.save_history(&self.history) {
             self.config_error = Some(error.to_string());
         }
     }
@@ -271,8 +291,119 @@ impl SwaraApp {
     }
 
     fn after_audio_snapshot(&mut self) {
-        self.sync_dsp();
-        self.sync_visualizer();
+        if self.pending_builtin_reset.is_some() {
+            self.try_apply_builtin_defaults(Instant::now());
+        }
+        if self.pending_builtin_reset.is_none() {
+            self.sync_dsp();
+            self.sync_visualizer();
+        }
+    }
+
+    fn maintain_builtin_reset(&mut self) {
+        let now = Instant::now();
+        if self.try_apply_builtin_defaults(now) {
+            self.sync_dsp();
+            self.sync_visualizer();
+            return;
+        }
+        let should_refresh = self.pending_builtin_reset.as_ref().is_some_and(|pending| {
+            pending
+                .refresh_attempt
+                .is_none_or(|attempt| now.duration_since(attempt) >= BUILTIN_RESET_RETRY)
+        });
+        if should_refresh {
+            if let Some(pending) = &mut self.pending_builtin_reset {
+                pending.refresh_attempt = Some(now);
+            }
+            self.service.refresh();
+        }
+    }
+
+    fn try_apply_builtin_defaults(&mut self, now: Instant) -> bool {
+        let Some(target) = builtin_device_target(
+            self.audio.outputs(),
+            self.audio.inputs(),
+            self.audio.cards(),
+        ) else {
+            self.pending_builtin_reset = None;
+            return true;
+        };
+        if let Some(profile) = target.profile.as_deref() {
+            let active_profile = self
+                .audio
+                .card(&target.card_id)
+                .and_then(|card| card.active_profile.as_deref());
+            if active_profile != Some(profile) {
+                let should_send = self
+                    .pending_builtin_reset
+                    .as_ref()
+                    .and_then(|pending| pending.profile_attempt.as_ref())
+                    .is_none_or(|(attempted_profile, attempted_at)| {
+                        attempted_profile != profile
+                            || now.duration_since(*attempted_at) >= BUILTIN_RESET_RETRY
+                    });
+                if should_send {
+                    self.service.set_card_profile(&target.card_id, profile);
+                    let pending = self
+                        .pending_builtin_reset
+                        .get_or_insert_with(PendingBuiltinReset::default);
+                    pending.profile_attempt = Some((profile.to_owned(), now));
+                }
+                return false;
+            }
+        }
+
+        let output_id = target.output_id.as_deref();
+        let input_id = target.input_id.as_deref();
+        let output_needs_default = output_id.is_some_and(|id| {
+            !self
+                .audio
+                .outputs()
+                .iter()
+                .any(|device| device.id == id && device.is_default)
+        });
+        let input_needs_default = input_id.is_some_and(|id| {
+            !self
+                .audio
+                .inputs()
+                .iter()
+                .any(|device| device.id == id && device.is_default)
+        });
+        if output_needs_default || input_needs_default {
+            let should_send = self
+                .pending_builtin_reset
+                .as_ref()
+                .and_then(|pending| pending.defaults_attempt)
+                .is_none_or(|attempted_at| now.duration_since(attempted_at) >= BUILTIN_RESET_RETRY);
+            if should_send {
+                if output_needs_default && let Some(output_id) = output_id {
+                    self.service.set_default_device(output_id);
+                }
+                if input_needs_default && let Some(input_id) = input_id {
+                    self.service.set_default_device(input_id);
+                }
+                let pending = self
+                    .pending_builtin_reset
+                    .get_or_insert_with(PendingBuiltinReset::default);
+                pending.defaults_attempt = Some(now);
+            }
+            return false;
+        }
+        if target.profile.is_some() && (output_id.is_none() || input_id.is_none()) {
+            return false;
+        }
+
+        self.pending_builtin_reset = None;
+        true
+    }
+
+    fn begin_builtin_reset(&mut self) {
+        self.pending_builtin_reset = Some(PendingBuiltinReset::default());
+        if self.try_apply_builtin_defaults(Instant::now()) {
+            self.sync_dsp();
+            self.sync_visualizer();
+        }
     }
 
     fn default_output_id(&self) -> Option<String> {
@@ -301,6 +432,10 @@ impl SwaraApp {
                     .collect::<Vec<_>>();
                 for stream_id in streams {
                     self.service.move_stream(&stream_id, target);
+                }
+                if !self.audio.outputs().iter().any(|device| device.is_default) {
+                    self.audio.apply_default_device(target);
+                    self.service.set_default_device(target);
                 }
             }
             self.last_dsp_route_attempt = None;
@@ -485,6 +620,32 @@ impl SwaraApp {
         }
     }
 
+    pub fn reset_device_memory(&mut self, cx: &mut Context<Self>) {
+        self.preferences.clear_preferred_devices();
+        self.history = AudioHistory::default();
+        self.preferred_restore_attempted = false;
+        self.save_preferences();
+        self.save_history();
+        self.begin_builtin_reset();
+        cx.notify();
+    }
+
+    pub fn reset_all_settings(&mut self, cx: &mut Context<Self>) {
+        self.preferences = Preferences::default();
+        self.history = AudioHistory::default();
+        self.preferred_restore_attempted = false;
+        self.config_error = None;
+        if self.preferences.tray_enabled() {
+            self.tray.start(self.action_tx.clone());
+        } else {
+            self.tray.stop();
+        }
+        self.save_preferences();
+        self.save_history();
+        self.begin_builtin_reset();
+        cx.notify();
+    }
+
     pub fn reset_equalizer(&mut self, cx: &mut Context<Self>) {
         self.preferences.equalizer_mut().reset();
         *self.preferences.effects_mut() = crate::dsp::EffectsSettings::default();
@@ -652,6 +813,14 @@ impl SwaraApp {
                 format!("clarity: {:.1} dB", self.preferences.effects().clarity_db())
             }
             IpcCommand::History => self.history_text(),
+            IpcCommand::ResetDevices => {
+                self.reset_device_memory(cx);
+                "reset: device memory".to_string()
+            }
+            IpcCommand::ResetAll => {
+                self.reset_all_settings(cx);
+                "reset: all settings".to_string()
+            }
         }
     }
 
