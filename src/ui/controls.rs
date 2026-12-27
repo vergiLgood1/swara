@@ -47,7 +47,66 @@ pub fn device_card_for(
         .into_any_element()
     };
 
-    device_card(device, accent, slider, mute, default_control)
+    let extra = channel_controls(app, cx, device);
+    device_card(device, accent, slider, mute, default_control, extra)
+}
+
+fn channel_controls(app: &SwaraApp, cx: &mut Context<SwaraApp>, device: &AudioDevice) -> Div {
+    if device.channels <= 1 || device.channel_volumes.is_empty() {
+        return div();
+    }
+
+    let mut rows = div().flex().flex_col().gap(px(8.0)).child(
+        div()
+            .text_size(px(10.0))
+            .font_weight(gpui::FontWeight::SEMIBOLD)
+            .text_color(theme::text_faint())
+            .child("CHANNEL VOLUMES"),
+    );
+
+    for (index, value) in device.channel_volumes.iter().enumerate() {
+        let slider = app.channel_slider_for(cx, device.id.clone(), index, *value, device.muted);
+        rows = rows.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .w(px(30.0))
+                        .text_size(px(11.0))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(theme::text_muted())
+                        .child(channel_label(index, device.channels)),
+                )
+                .child(slider)
+                .child(
+                    div()
+                        .w(px(44.0))
+                        .text_right()
+                        .text_size(px(12.0))
+                        .text_color(if device.muted {
+                            theme::text_faint()
+                        } else {
+                            theme::text_muted()
+                        })
+                        .child(format!("{:.0}%", value * 100.0)),
+                ),
+        );
+    }
+
+    rows
+}
+
+fn channel_label(index: usize, channels: u8) -> String {
+    if channels == 2 {
+        match index {
+            0 => "L".to_string(),
+            _ => "R".to_string(),
+        }
+    } else {
+        format!("CH{}", index + 1)
+    }
 }
 
 pub fn stream_card_for(

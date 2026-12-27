@@ -10,6 +10,8 @@ impl AssetSource for Assets {
             "icons/playback.svg" => include_bytes!("../assets/icons/playback.svg"),
             "icons/recording.svg" => include_bytes!("../assets/icons/recording.svg"),
             "icons/devices.svg" => include_bytes!("../assets/icons/devices.svg"),
+            "icons/dsp.svg" => include_bytes!("../assets/icons/dsp.svg"),
+            "icons/history.svg" => include_bytes!("../assets/icons/history.svg"),
             "icons/settings.svg" => include_bytes!("../assets/icons/settings.svg"),
             "icons/volume.svg" => include_bytes!("../assets/icons/volume.svg"),
             "icons/mute.svg" => include_bytes!("../assets/icons/mute.svg"),

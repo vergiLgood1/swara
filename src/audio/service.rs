@@ -126,6 +126,13 @@ impl AudioService {
         });
     }
 
+    pub fn set_device_channel_volumes(&self, device_id: &str, volumes: &[f32]) {
+        self.send(AudioCommand::SetDeviceChannelVolumes {
+            device_id: device_id.to_owned(),
+            volumes: volumes.to_vec(),
+        });
+    }
+
     pub fn set_device_mute(&self, device_id: &str, muted: bool) {
         self.send(AudioCommand::SetDeviceMute {
             device_id: device_id.to_owned(),
@@ -136,6 +143,13 @@ impl AudioService {
     pub fn set_default_device(&self, device_id: &str) {
         self.send(AudioCommand::SetDefaultDevice {
             device_id: device_id.to_owned(),
+        });
+    }
+
+    pub fn set_card_profile(&self, card_id: &str, profile_name: &str) {
+        self.send(AudioCommand::SetCardProfile {
+            card_id: card_id.to_owned(),
+            profile_name: profile_name.to_owned(),
         });
     }
 
@@ -283,10 +297,17 @@ fn execute_command(backend: &dyn AudioBackend, command: AudioCommand) -> Result<
         AudioCommand::SetDeviceVolume { device_id, volume } => {
             backend.set_device_volume(&device_id, volume)
         }
+        AudioCommand::SetDeviceChannelVolumes { device_id, volumes } => {
+            backend.set_device_channel_volumes(&device_id, &volumes)
+        }
         AudioCommand::SetDeviceMute { device_id, muted } => {
             backend.set_device_mute(&device_id, muted)
         }
         AudioCommand::SetDefaultDevice { device_id } => backend.set_default_device(&device_id),
+        AudioCommand::SetCardProfile {
+            card_id,
+            profile_name,
+        } => backend.set_card_profile(&card_id, &profile_name),
         AudioCommand::SetStreamVolume { stream_id, volume } => {
             backend.set_stream_volume(&stream_id, volume)
         }
@@ -305,6 +326,7 @@ fn load_snapshot(backend: &dyn AudioBackend) -> Result<AudioSnapshot, AudioError
         outputs: backend.list_output_devices()?,
         inputs: backend.list_input_devices()?,
         streams: backend.list_playback_streams()?,
+        cards: backend.list_cards()?,
     })
 }
 

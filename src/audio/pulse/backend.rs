@@ -2,14 +2,17 @@ use std::ffi::CString;
 use std::sync::Mutex;
 
 use pulseaudio::protocol::{
-    Command, GetSinkInfo, GetSourceInfo, MoveStreamParams, ProtocolError, PulseError,
-    SetDeviceMuteParams, SetDeviceVolumeParams, SetStreamMuteParams, SetStreamVolumeParams,
-    SinkInfo, SinkInputInfo, SourceInfo,
+    CardInfo, Command, GetCardInfo, GetSinkInfo, GetSourceInfo, MoveStreamParams, ProtocolError,
+    PulseError, SetCardProfileParams, SetDeviceMuteParams, SetDeviceVolumeParams,
+    SetStreamMuteParams, SetStreamVolumeParams, SinkInfo, SinkInputInfo, SourceInfo,
 };
 
 use super::connection::PulseConnection;
 use super::map;
-use crate::audio::{AudioBackend, AudioDevice, AudioError, AudioStream, validate_volume};
+use crate::audio::{
+    AudioBackend, AudioCard, AudioDevice, AudioError, AudioStream, validate_channel_volumes,
+    validate_volume,
+};
 
 type Connector = Box<dyn Fn() -> Result<PulseConnection, AudioError> + Send + Sync>;
 
@@ -22,6 +25,12 @@ enum MoveResult {
     Moved,
     DeviceNotFound,
     StreamNotFound,
+}
+
+enum CardProfileResult {
+    Set,
+    CardNotFound,
+    ProfileNotFound,
 }
 
 pub struct PulseBackend {
@@ -88,7 +97,8 @@ impl AudioBackend for PulseBackend {
         self.with_connection(|connection| {
             let server = connection.roundtrip(Command::GetServerInfo)?;
             let sinks: Vec<SinkInfo> = connection.roundtrip(Command::GetSinkInfoList)?;
-            Ok(map::outputs(&sinks, &server))
+            let cards: Vec<CardInfo> = connection.roundtrip(Command::GetCardInfoList)?;
+            Ok(map::outputs(&sinks, &server, &cards))
         })
         .map_err(list_error)
     }
@@ -97,7 +107,8 @@ impl AudioBackend for PulseBackend {
         self.with_connection(|connection| {
             let server = connection.roundtrip(Command::GetServerInfo)?;
             let sources: Vec<SourceInfo> = connection.roundtrip(Command::GetSourceInfoList)?;
-            Ok(map::inputs(&sources, &server))
+            let cards: Vec<CardInfo> = connection.roundtrip(Command::GetCardInfoList)?;
+            Ok(map::inputs(&sources, &server, &cards))
         })
         .map_err(list_error)
     }
@@ -107,6 +118,14 @@ impl AudioBackend for PulseBackend {
             let sinks: Vec<SinkInfo> = connection.roundtrip(Command::GetSinkInfoList)?;
             let inputs: Vec<SinkInputInfo> = connection.roundtrip(Command::GetSinkInputInfoList)?;
             Ok(map::streams(&inputs, &sinks))
+        })
+        .map_err(list_error)
+    }
+
+    fn list_cards(&self) -> Result<Vec<AudioCard>, AudioError> {
+        self.with_connection(|connection| {
+            let cards: Vec<CardInfo> = connection.roundtrip(Command::GetCardInfoList)?;
+            Ok(map::cards(&cards))
         })
         .map_err(list_error)
     }
@@ -126,6 +145,36 @@ impl AudioBackend for PulseBackend {
             Err(error) if is_no_entity(&error) => {
                 let source = get_source(connection, &name)?;
                 let volume = map::uniform_channel_volume(volume, source.sample_spec.channels);
+                connection.ack(Command::SetSourceVolume(SetDeviceVolumeParams {
+                    device_index: None,
+                    device_name: Some(name.clone()),
+                    volume,
+                }))
+            }
+            Err(error) => Err(error),
+        });
+        result.map_err(|error| device_error(error, device_id))
+    }
+
+    fn set_device_channel_volumes(
+        &self,
+        device_id: &str,
+        volumes: &[f32],
+    ) -> Result<(), AudioError> {
+        validate_channel_volumes(volumes)?;
+        let name = device_name(device_id)?;
+        let result = self.with_connection(|connection| match get_sink(connection, &name) {
+            Ok(sink) => {
+                let volume = map::per_channel_volume(volumes, sink.sample_spec.channels);
+                connection.ack(Command::SetSinkVolume(SetDeviceVolumeParams {
+                    device_index: None,
+                    device_name: Some(name.clone()),
+                    volume,
+                }))
+            }
+            Err(error) if is_no_entity(&error) => {
+                let source = get_source(connection, &name)?;
+                let volume = map::per_channel_volume(volumes, source.sample_spec.channels);
                 connection.ack(Command::SetSourceVolume(SetDeviceVolumeParams {
                     device_index: None,
                     device_name: Some(name.clone()),
@@ -171,6 +220,52 @@ impl AudioBackend for PulseBackend {
             }
         });
         result.map_err(|error| device_error(error, device_id))
+    }
+
+    fn set_card_profile(&self, card_id: &str, profile_name: &str) -> Result<(), AudioError> {
+        let card_name =
+            CString::new(card_id).map_err(|_| AudioError::CardNotFound(card_id.to_owned()))?;
+        let profile_name = CString::new(profile_name)
+            .map_err(|_| AudioError::ProfileNotFound(profile_name.to_owned()))?;
+        let result = self.with_connection(|connection| {
+            let card: CardInfo = match connection.roundtrip(Command::GetCardInfo(GetCardInfo {
+                index: None,
+                name: Some(card_name.clone()),
+            })) {
+                Ok(card) => card,
+                Err(error) if is_no_entity(&error) => {
+                    return Ok(CardProfileResult::CardNotFound);
+                }
+                Err(error) => return Err(error),
+            };
+            if !card
+                .profiles
+                .iter()
+                .any(|profile| profile.name.as_c_str() == profile_name.as_c_str())
+            {
+                return Ok(CardProfileResult::ProfileNotFound);
+            }
+            match connection.ack(Command::SetCardProfile(SetCardProfileParams {
+                card_index: None,
+                card_name: Some(card_name.clone()),
+                profile_name: profile_name.clone(),
+            })) {
+                Ok(()) => Ok(CardProfileResult::Set),
+                Err(error) if is_no_entity(&error) => Ok(CardProfileResult::ProfileNotFound),
+                Err(error) => Err(error),
+            }
+        });
+        match result {
+            Ok(CardProfileResult::Set) => Ok(()),
+            Ok(CardProfileResult::CardNotFound) => {
+                Err(AudioError::CardNotFound(card_id.to_owned()))
+            }
+            Ok(CardProfileResult::ProfileNotFound) => Err(AudioError::ProfileNotFound(
+                profile_name.to_string_lossy().into_owned(),
+            )),
+            Err(CallError::Unavailable(reason)) => Err(AudioError::BackendUnavailable(reason)),
+            Err(CallError::Server(error)) => Err(AudioError::OperationFailed(error.to_string())),
+        }
     }
 
     fn set_stream_volume(&self, stream_id: &str, volume: f32) -> Result<(), AudioError> {
@@ -284,7 +379,9 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use pulseaudio::protocol::{Command, MoveStreamParams, PulseError};
+    use pulseaudio::protocol::{
+        CardInfo, CardProfileInfo, Command, MoveStreamParams, PulseError, SetCardProfileParams,
+    };
 
     use super::PulseBackend;
     use crate::audio::pulse::connection::PulseConnection;
@@ -319,7 +416,7 @@ mod tests {
     #[test]
     fn lists_outputs_inputs_and_streams_from_fake_server() {
         let (client, server) = spawn_server(|server| {
-            for _ in 0..6 {
+            for _ in 0..8 {
                 let (seq, command) = server.read_command().unwrap();
                 match command {
                     Command::GetServerInfo => server.reply(seq, &server_fixture()),
@@ -327,6 +424,7 @@ mod tests {
                     Command::GetSourceInfoList => {
                         server.reply(seq, &vec![source_fixture(false), source_fixture(true)])
                     }
+                    Command::GetCardInfoList => server.reply(seq, &Vec::<CardInfo>::new()),
                     Command::GetSinkInputInfoList => {
                         server.reply(seq, &vec![stream_input_fixture()])
                     }
@@ -530,6 +628,9 @@ mod tests {
             let (seq, command) = server.read_command().unwrap();
             assert!(matches!(command, Command::GetSinkInfoList));
             server.reply(seq, &vec![sink_fixture()]);
+            let (seq, command) = server.read_command().unwrap();
+            assert!(matches!(command, Command::GetCardInfoList));
+            server.reply(seq, &Vec::<CardInfo>::new());
         });
         let backend = backend_for(PulseConnection::connect_stream(client, &[]).unwrap());
 
@@ -628,6 +729,144 @@ mod tests {
             backend.move_stream("7", "bad\0device"),
             Err(AudioError::DeviceNotFound("bad\0device".into()))
         );
+    }
+
+    #[test]
+    fn sets_per_channel_sink_volumes() {
+        let (client, server) = spawn_server(|server| {
+            let (seq, command) = server.read_command().unwrap();
+            assert!(matches!(command, Command::GetSinkInfo(_)));
+            server.reply(seq, &sink_fixture());
+
+            let (seq, command) = server.read_command().unwrap();
+            match command {
+                Command::SetSinkVolume(params) => {
+                    assert_eq!(params.volume.channels().len(), 2);
+                    assert!(
+                        (map::volume_fraction(params.volume.channels()[0]) - 0.2).abs() < 0.001
+                    );
+                    assert!(
+                        (map::volume_fraction(params.volume.channels()[1]) - 0.8).abs() < 0.001
+                    );
+                }
+                other => panic!("unexpected command: {other:?}"),
+            }
+            server.ack(seq);
+        });
+        let backend = backend_for(PulseConnection::connect_stream(client, &[]).unwrap());
+
+        backend
+            .set_device_channel_volumes("alsa_output.speakers", &[0.2, 0.8])
+            .unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn lists_cards_and_switches_profile() {
+        let card = CardInfo {
+            index: 5,
+            name: cstr("bluez_card.41_42_BC_DC_A0_F6"),
+            props: pulseaudio::protocol::Props::new(),
+            owner_module_index: None,
+            driver: None,
+            ports: Vec::new(),
+            profiles: vec![
+                CardProfileInfo {
+                    name: cstr("a2dp-sink"),
+                    description: Some(cstr("A2DP Sink")),
+                    available: 2,
+                    num_sinks: 1,
+                    num_sources: 0,
+                    priority: 20,
+                },
+                CardProfileInfo {
+                    name: cstr("headset-head-unit"),
+                    description: Some(cstr("Headset")),
+                    available: 2,
+                    num_sinks: 1,
+                    num_sources: 1,
+                    priority: 10,
+                },
+            ],
+            active_profile: Some(cstr("a2dp-sink")),
+        };
+        let fixture = card.clone();
+        let (client, server) = spawn_server(move |server| {
+            let (seq, command) = server.read_command().unwrap();
+            assert!(matches!(command, Command::GetCardInfoList));
+            server.reply(seq, &vec![fixture.clone()]);
+
+            let (seq, command) = server.read_command().unwrap();
+            assert!(matches!(command, Command::GetCardInfo(_)));
+            server.reply(seq, &fixture);
+
+            let (seq, command) = server.read_command().unwrap();
+            match command {
+                Command::SetCardProfile(SetCardProfileParams {
+                    card_index,
+                    card_name,
+                    profile_name,
+                }) => {
+                    assert_eq!(card_index, None);
+                    assert_eq!(card_name, Some(cstr("bluez_card.41_42_BC_DC_A0_F6")));
+                    assert_eq!(profile_name, cstr("headset-head-unit"));
+                }
+                other => panic!("unexpected command: {other:?}"),
+            }
+            server.ack(seq);
+        });
+        let backend = backend_for(PulseConnection::connect_stream(client, &[]).unwrap());
+
+        let cards = backend.list_cards().unwrap();
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].is_bluetooth());
+        assert_eq!(cards[0].active_profile.as_deref(), Some("a2dp-sink"));
+
+        backend
+            .set_card_profile("bluez_card.41_42_BC_DC_A0_F6", "headset-head-unit")
+            .unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn maps_missing_cards_and_profiles_to_domain_errors() {
+        let card = CardInfo {
+            index: 5,
+            name: cstr("alsa_card.pci"),
+            props: pulseaudio::protocol::Props::new(),
+            owner_module_index: None,
+            driver: None,
+            ports: Vec::new(),
+            profiles: vec![CardProfileInfo {
+                name: cstr("output:analog-stereo"),
+                description: None,
+                available: 2,
+                num_sinks: 1,
+                num_sources: 0,
+                priority: 0,
+            }],
+            active_profile: None,
+        };
+        let fixture = card.clone();
+        let (client, server) = spawn_server(move |server| {
+            let (seq, _) = server.read_command().unwrap();
+            server.error(seq, PulseError::NoEntity);
+
+            let (seq, command) = server.read_command().unwrap();
+            assert!(matches!(command, Command::GetCardInfo(_)));
+            server.reply(seq, &fixture);
+        });
+        let backend = backend_for(PulseConnection::connect_stream(client, &[]).unwrap());
+
+        assert_eq!(
+            backend.set_card_profile("missing-card", "off"),
+            Err(AudioError::CardNotFound("missing-card".into()))
+        );
+        assert_eq!(
+            backend.set_card_profile("alsa_card.pci", "missing-profile"),
+            Err(AudioError::ProfileNotFound("missing-profile".into()))
+        );
+        server.join().unwrap();
     }
 
     #[test]

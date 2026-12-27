@@ -11,6 +11,7 @@ pub enum AudioEvent {
     StreamAdded,
     StreamRemoved,
     StreamChanged,
+    CardChanged,
 }
 
 pub type ShutdownHandle = Arc<dyn Fn() + Send + Sync>;

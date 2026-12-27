@@ -39,8 +39,23 @@ sit alongside Caelestia Shell and Hyprland.
 - **Playback mixer** — control output device volume, mute state, the default
   output device, and per-application stream volume, mute, and routing.
 - **Recording controls** — adjust input device volume and mute state.
-- **Unified device view** — inspect all known output and input devices in one
-  place.
+- **Per-channel volume** — control left/right (or individual channel) levels
+  separately on multi-channel output and input devices.
+- **Unified device view** — inspect all known output and input devices plus
+  sound cards and Bluetooth profiles, and switch active card/Bluetooth
+  profiles in place.
+- **10-band equalizer and effects** — tune 10 EQ bands, bass boost, and clarity
+  processing through a PipeWire filter chain, with one-click **Flat**,
+  **Gaming**, **Music**, **Voice**, and **Movie** audio profiles.
+- **Spectrum visualizer** — live FFT spectrum of the default output monitor,
+  rendered while the DSP & EQ tab is open.
+- **Device and stream history** — browse previously seen devices and
+  application streams, persisted across restarts.
+- **Persistent preferences** — active profile, equalizer/effects state,
+  accent, preferred output/input devices, and integration toggles are saved
+  under `~/.config/swara/`.
+- **Tray and CLI control** — system tray icon with quick actions plus a
+  `swara` CLI/IPC client for Hyprland and Caelestia Shell integration.
 - **Live updates** — PulseAudio subscription events refresh devices, streams,
   defaults, and routing automatically, including hotplug and stream lifecycle
   changes.
@@ -147,18 +162,41 @@ desktop-file-validate assets/swara.desktop
 ## Usage
 
 Swara opens on the **Playback** tab. Use the sidebar or keyboard shortcuts to
-switch between Playback, Recording, Devices, and Settings. Volume sliders,
-mute buttons, default-device buttons, and stream routing chips apply changes
-directly to PipeWire/PulseAudio.
+switch between Playback, Recording, Devices, DSP & EQ, History, and Settings.
+Volume sliders, mute buttons, default-device buttons, stream routing chips,
+and card profile selectors apply changes directly to PipeWire/PulseAudio.
+
+The **DSP & EQ** tab edits the 10-band equalizer, bass boost, clarity, and
+audio profile presets. Non-flat equalizer/effects settings start a standalone
+PipeWire filter chain (`pipewire -c ~/.config/swara/filter-chain.conf`) and
+route playback streams through the `swara_dsp_input` sink. Bypassing DSP stops
+the filter chain and moves streams back to the default output.
+
+### CLI and desktop integration
+
+Control a running Swara instance from a terminal or Hyprland bind:
+
+```bash
+swara status
+swara show
+swara mute
+swara volume up
+swara profile set music
+swara dsp on
+swara shortcuts write
+```
+
+See [Caelestia Shell and Hyprland integration](docs/CAELESTIA.md) for the
+shortcut snippet, quick-action script, and Caelestia notes.
 
 ### Keyboard shortcuts
 
-| Action              | Shortcut                                                                  |
-| ------------------- | ------------------------------------------------------------------------- |
-| Switch tab          | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` Settings |
-| Cycle tabs          | `Ctrl+Tab`, `Ctrl+Shift+Tab`                                              |
-| Refresh audio state | `Ctrl+R` or `F5`                                                          |
-| Quit                | `Ctrl+Q`                                                                  |
+| Action              | Shortcut                                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| Switch tab          | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` DSP & EQ, `Ctrl+5` History, `Ctrl+6` Settings |
+| Cycle tabs          | `Ctrl+Tab`, `Ctrl+Shift+Tab`                                                                              |
+| Refresh audio state | `Ctrl+R` or `F5`                                                                                          |
+| Quit                | `Ctrl+Q`                                                                                                  |
 
 Shortcuts apply while the Swara window is focused.
 
@@ -168,11 +206,12 @@ Shortcuts apply while the Swara window is focused.
 | --------------- | ------------------------------------------------- |
 | Language        | Rust 1.85+ (edition 2024)                         |
 | UI              | GPUI                                              |
-| Audio server    | PipeWire                                          |
+| Audio server    | PipeWire + `libpipewire-module-filter-chain`      |
 | Audio interface | PulseAudio protocol via `pipewire-pulse`          |
+| DSP / FFT       | PipeWire filter chain, `rustfft`                  |
+| Desktop         | Hyprland binds, system tray (`ksni`), Unix IPC     |
 | Concurrency     | GPUI executor, worker/event threads, `async-channel` |
-| Serialization   | Serde                                             |
-| Logging         | `tracing`                                         |
+| Serialization   | Serde + JSON under `~/.config/swara/`             |
 | Build           | Cargo                                             |
 
 ### Project structure
@@ -181,11 +220,15 @@ Shortcuts apply while the Swara window is focused.
 src/
 ├── audio/       domain models, backend trait, mock backend, PulseAudio client,
 │                event listener, and background audio service
-├── config/      in-app preferences such as accent color
+├── config/      preferences, device/stream history, and JSON config store
+├── dsp/         equalizer/effects models, audio profiles, filter-chain manager,
+│                and FFT spectrum visualizer
+├── integration/ Unix-socket IPC/CLI server, system tray, Hyprland shortcuts
 ├── state/       AudioState with optimistic updates and error tracking
 ├── ui/          GPUI views, reusable components, shell, and theme tokens
-├── app.rs       root view, actions, shortcuts, and state wiring
-└── main.rs      application entry point and window setup
+├── app.rs       root view, actions, persistence, DSP/tray/IPC wiring
+└── main.rs      GUI entry point and CLI command dispatch
+scripts/         Caelestia Shell quick-action helper
 ```
 
 Swara uses a pure-Rust PulseAudio protocol client over `pipewire-pulse`;
@@ -207,6 +250,7 @@ cargo build --workspace --locked
 ## Documentation
 
 - [Product Requirements](docs/PRD.md) — scope, UI direction, architecture, and roadmap.
+- [Caelestia & Hyprland Integration](docs/CAELESTIA.md) — tray, global shortcuts, CLI IPC, and quick actions.
 - [Changelog](CHANGELOG.md) — notable changes by release.
 - [Contributing Guide](CONTRIBUTING.md) — development workflow and expectations.
 - [Code of Conduct](CODE_OF_CONDUCT.md) — community standards.

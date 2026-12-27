@@ -9,6 +9,7 @@ pub fn device_card(
     slider: impl IntoElement,
     mute: impl IntoElement,
     default_control: impl IntoElement,
+    extra: impl IntoElement,
 ) -> Div {
     let icon_path = match device.kind {
         DeviceKind::Output => "icons/volume.svg",
@@ -88,6 +89,7 @@ pub fn device_card(
                 )
                 .child(mute),
         )
+        .child(extra)
 }
 
 pub fn default_badge(accent: Rgba) -> Div {

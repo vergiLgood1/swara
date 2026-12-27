@@ -1,10 +1,14 @@
-use crate::audio::{AudioDevice, AudioStream, AudioUpdate, DeviceKind, validate_volume};
+use crate::audio::{
+    AudioCard, AudioDevice, AudioStream, AudioUpdate, DeviceKind, average_volume,
+    validate_channel_volumes, validate_volume,
+};
 
 pub struct AudioState {
     backend_name: &'static str,
     outputs: Vec<AudioDevice>,
     inputs: Vec<AudioDevice>,
     streams: Vec<AudioStream>,
+    cards: Vec<AudioCard>,
     last_error: Option<String>,
     loaded: bool,
 }
@@ -16,6 +20,7 @@ impl AudioState {
             outputs: Vec::new(),
             inputs: Vec::new(),
             streams: Vec::new(),
+            cards: Vec::new(),
             last_error: None,
             loaded: false,
         }
@@ -31,6 +36,7 @@ impl AudioState {
                 self.outputs = snapshot.outputs;
                 self.inputs = snapshot.inputs;
                 self.streams = snapshot.streams;
+                self.cards = snapshot.cards;
                 self.last_error = None;
                 self.loaded = true;
             }
@@ -60,6 +66,14 @@ impl AudioState {
         &self.streams
     }
 
+    pub fn cards(&self) -> &[AudioCard] {
+        &self.cards
+    }
+
+    pub fn card(&self, card_id: &str) -> Option<&AudioCard> {
+        self.cards.iter().find(|card| card.id == card_id)
+    }
+
     pub fn device(&self, device_id: &str) -> Option<&AudioDevice> {
         self.outputs
             .iter()
@@ -80,6 +94,36 @@ impl AudioState {
             && let Some(device) = self.device_mut(device_id)
         {
             device.volume = volume;
+            device.channel_volumes = vec![volume; device.channels.max(1) as usize];
+        }
+    }
+
+    pub fn apply_device_channel_volumes(&mut self, device_id: &str, volumes: &[f32]) {
+        if validate_channel_volumes(volumes).is_ok()
+            && let Some(device) = self.device_mut(device_id)
+        {
+            let count = device.channels.max(1) as usize;
+            device.channel_volumes = (0..count)
+                .map(|index| {
+                    volumes
+                        .get(index)
+                        .or_else(|| volumes.last())
+                        .copied()
+                        .unwrap_or(0.0)
+                })
+                .collect();
+            device.volume = average_volume(&device.channel_volumes);
+        }
+    }
+
+    pub fn apply_card_profile(&mut self, card_id: &str, profile_name: &str) {
+        if let Some(card) = self.cards.iter_mut().find(|card| card.id == card_id)
+            && card
+                .profiles
+                .iter()
+                .any(|profile| profile.name == profile_name)
+        {
+            card.active_profile = Some(profile_name.to_owned());
         }
     }
 
@@ -156,6 +200,7 @@ mod tests {
             outputs: backend.list_output_devices().unwrap(),
             inputs: backend.list_input_devices().unwrap(),
             streams: backend.list_playback_streams().unwrap(),
+            cards: backend.list_cards().unwrap(),
         }
     }
 
@@ -277,6 +322,36 @@ mod tests {
             "output-speakers"
         );
         assert!(state.device("output-speakers").unwrap().is_default);
+    }
+
+    #[test]
+    fn applies_optimistic_channel_volumes_and_card_profiles() {
+        let mut state = populated_state();
+
+        state.apply_device_channel_volumes("output-speakers", &[0.2, 0.8]);
+        let speakers = state.device("output-speakers").unwrap();
+        assert_eq!(speakers.channel_volumes, vec![0.2, 0.8]);
+        assert!((speakers.volume - 0.5).abs() < 0.001);
+
+        state.apply_card_profile("bluez_card.41_42_BC_DC_A0_F6", "headset-head-unit");
+        assert_eq!(
+            state
+                .card("bluez_card.41_42_BC_DC_A0_F6")
+                .unwrap()
+                .active_profile
+                .as_deref(),
+            Some("headset-head-unit")
+        );
+
+        state.apply_card_profile("bluez_card.41_42_BC_DC_A0_F6", "missing");
+        assert_eq!(
+            state
+                .card("bluez_card.41_42_BC_DC_A0_F6")
+                .unwrap()
+                .active_profile
+                .as_deref(),
+            Some("headset-head-unit")
+        );
     }
 
     fn _assert_types(_: AudioDevice, _: AudioStream) {}

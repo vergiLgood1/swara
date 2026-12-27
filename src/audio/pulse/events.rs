@@ -63,6 +63,7 @@ fn subscription_mask() -> SubscriptionMask {
         | SubscriptionMask::SOURCE
         | SubscriptionMask::SINK_INPUT
         | SubscriptionMask::SERVER
+        | SubscriptionMask::CARD
 }
 
 fn map_event(event: SubscriptionEvent) -> Option<AudioEvent> {
@@ -73,6 +74,7 @@ fn map_event(event: SubscriptionEvent) -> Option<AudioEvent> {
         }
         SubscriptionEventFacility::SinkInput => stream_event(event.event_type),
         SubscriptionEventFacility::Server => Some(AudioEvent::DefaultDeviceChanged),
+        SubscriptionEventFacility::Card => Some(AudioEvent::CardChanged),
         _ => None,
     }
 }
@@ -127,6 +129,7 @@ mod tests {
                     assert!(mask.contains(SubscriptionMask::SOURCE));
                     assert!(mask.contains(SubscriptionMask::SINK_INPUT));
                     assert!(mask.contains(SubscriptionMask::SERVER));
+                    assert!(mask.contains(SubscriptionMask::CARD));
                 }
                 other => panic!("unexpected command: {other:?}"),
             }

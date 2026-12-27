@@ -1,11 +1,15 @@
 use gpui::{ClickEvent, Context, Div, FontWeight, Rgba, Window, div, prelude::*, px};
 
 use crate::app::SwaraApp;
+use crate::audio::DeviceKind;
 use crate::config::Accent;
+use crate::integration::hyprland_snippet_path;
+use crate::ui::components::pill_button;
 use crate::ui::{page_header, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     let current = app.preferences().accent();
+    let accent = current.color();
 
     let swatches = div().flex().flex_wrap().gap(px(10.0)).children(
         Accent::ALL
@@ -29,6 +33,15 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         ("Connected", theme::success())
     };
 
+    let preferred_output = app
+        .preferences()
+        .preferred_device(DeviceKind::Output)
+        .unwrap_or("Automatic");
+    let preferred_input = app
+        .preferences()
+        .preferred_device(DeviceKind::Input)
+        .unwrap_or("Automatic");
+
     let connection = panel("Connection", "Audio backend status.")
         .child(info_row(
             "Backend",
@@ -48,12 +61,116 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         .child(info_row(
             "Devices",
             format!(
-                "{} outputs · {} inputs",
+                "{} outputs · {} inputs · {} cards",
                 app.audio().outputs().len(),
-                app.audio().inputs().len()
+                app.audio().inputs().len(),
+                app.audio().cards().len()
             ),
             None,
+        ))
+        .child(info_row(
+            "Preferred output",
+            preferred_output.to_string(),
+            None,
+        ))
+        .child(info_row(
+            "Preferred input",
+            preferred_input.to_string(),
+            None,
         ));
+
+    let tray_detail = if app.preferences().tray_enabled() {
+        if app.tray_running() {
+            "Tray icon active".to_string()
+        } else if let Some(error) = app.tray_error() {
+            format!("Unavailable: {error}")
+        } else {
+            "Starting tray service".to_string()
+        }
+    } else {
+        "Disabled".to_string()
+    };
+    let shortcuts_detail = if app.preferences().global_shortcuts_enabled() {
+        format!("Hyprland binds: {}", hyprland_snippet_path().display())
+    } else {
+        "Disabled".to_string()
+    };
+    let ipc_detail = match app.ipc_error() {
+        Some(error) => format!("Unavailable: {error}"),
+        None => format!("Listening at {}", app.ipc_socket().display()),
+    };
+
+    let mut integration = panel(
+        "Desktop integration",
+        "Tray, global shortcuts, CLI control, and visualizer capture.",
+    )
+    .child(toggle_row(
+        "tray-toggle",
+        "System tray",
+        tray_detail,
+        app.preferences().tray_enabled(),
+        accent,
+        cx.listener(
+            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                let enabled = !app.preferences().tray_enabled();
+                app.set_tray_enabled(enabled, cx);
+            },
+        ),
+    ))
+    .child(toggle_row(
+        "shortcuts-toggle",
+        "Global shortcuts",
+        shortcuts_detail,
+        app.preferences().global_shortcuts_enabled(),
+        accent,
+        cx.listener(
+            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                let enabled = !app.preferences().global_shortcuts_enabled();
+                app.set_global_shortcuts_enabled(enabled, cx);
+            },
+        ),
+    ))
+    .child(toggle_row(
+        "visualizer-toggle",
+        "Spectrum visualizer",
+        "Captures the output monitor while DSP & EQ tab is open.".to_string(),
+        app.preferences().visualizer_enabled(),
+        accent,
+        cx.listener(
+            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                let enabled = !app.preferences().visualizer_enabled();
+                app.set_visualizer_enabled(enabled, cx);
+            },
+        ),
+    ))
+    .child(toggle_row(
+        "restore-devices-toggle",
+        "Restore preferred devices",
+        "Re-select saved output and input after devices reconnect.".to_string(),
+        app.preferences().restore_preferred_devices(),
+        accent,
+        cx.listener(
+            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                let enabled = !app.preferences().restore_preferred_devices();
+                app.set_restore_preferred_devices(enabled, cx);
+            },
+        ),
+    ))
+    .child(info_row("CLI / IPC", ipc_detail, None));
+
+    if let Some(status) = app.shortcuts_status() {
+        integration = integration.child(info_row("Shortcuts export", status.to_string(), None));
+    }
+    integration = integration.child(div().flex().justify_end().child(pill_button(
+        "write-hyprland-shortcuts",
+        "Write Hyprland binds",
+        accent,
+        cx.listener(
+            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                app.write_shortcuts(cx);
+            },
+        ),
+    )));
 
     let shortcuts = panel(
         "Keyboard shortcuts",
@@ -61,7 +178,7 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     )
     .child(shortcut_row(
         "Switch tabs",
-        &["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4"],
+        &["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"],
     ))
     .child(shortcut_row("Cycle tabs", &["Ctrl+Tab", "Ctrl+Shift+Tab"]))
     .child(shortcut_row("Refresh audio", &["Ctrl+R", "F5"]))
@@ -75,19 +192,96 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         ))
         .child(info_row("License", "MIT OR Apache-2.0".to_string(), None));
 
-    div()
+    let mut content = div()
         .flex()
         .flex_col()
         .gap(px(18.0))
         .w_full()
         .child(page_header(
             "Settings",
-            "Appearance, connection, shortcuts, and application info.",
-        ))
+            "Appearance, connection, integrations, shortcuts, and application info.",
+        ));
+
+    if let Some(error) = app.config_error() {
+        content = content.child(error_banner(format!("Config error: {error}")));
+    }
+    if let Some(error) = app.dsp_error() {
+        content = content.child(error_banner(format!("DSP error: {error}")));
+    }
+
+    content
         .child(appearance)
         .child(connection)
+        .child(integration)
         .child(shortcuts)
         .child(about)
+}
+
+fn toggle_row(
+    id: impl Into<gpui::ElementId>,
+    label: &'static str,
+    detail: String,
+    enabled: bool,
+    accent: Rgba,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.0))
+        .p(px(10.0))
+        .rounded(px(12.0))
+        .bg(theme::surface_raised())
+        .border_1()
+        .border_color(theme::border())
+        .cursor_pointer()
+        .hover(move |style| style.border_color(accent.opacity(0.45)))
+        .on_click(on_click)
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .min_w(px(0.0))
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(theme::text_muted())
+                        .child(detail),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(26.0))
+                .w(px(54.0))
+                .rounded_full()
+                .bg(if enabled {
+                    accent.opacity(0.18)
+                } else {
+                    theme::track()
+                })
+                .border_1()
+                .border_color(if enabled {
+                    accent.opacity(0.55)
+                } else {
+                    theme::border()
+                })
+                .text_size(px(11.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if enabled { accent } else { theme::text_faint() })
+                .child(if enabled { "On" } else { "Off" }),
+        )
 }
 
 fn accent_swatch(
@@ -236,4 +430,16 @@ fn info_row(label: &'static str, value: String, value_color: Option<Rgba>) -> Di
                 .text_color(color)
                 .child(value),
         )
+}
+
+fn error_banner(message: String) -> Div {
+    div()
+        .p(px(12.0))
+        .rounded(px(12.0))
+        .bg(theme::danger().opacity(0.14))
+        .border_1()
+        .border_color(theme::danger().opacity(0.4))
+        .text_size(px(12.0))
+        .text_color(theme::danger())
+        .child(message)
 }

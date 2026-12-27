@@ -5,12 +5,20 @@ pub enum AudioCommand {
         device_id: String,
         volume: f32,
     },
+    SetDeviceChannelVolumes {
+        device_id: String,
+        volumes: Vec<f32>,
+    },
     SetDeviceMute {
         device_id: String,
         muted: bool,
     },
     SetDefaultDevice {
         device_id: String,
+    },
+    SetCardProfile {
+        card_id: String,
+        profile_name: String,
     },
     SetStreamVolume {
         stream_id: String,

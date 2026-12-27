@@ -1,6 +1,11 @@
 use gpui::{Rgba, rgb};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+use crate::audio::DeviceKind;
+use crate::dsp::{AudioProfile, EffectsSettings, EqualizerSettings};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Accent {
     #[default]
     Violet,
@@ -31,9 +36,36 @@ impl Accent {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Preferences {
     accent: Accent,
+    preferred_output: Option<String>,
+    preferred_input: Option<String>,
+    restore_preferred_devices: bool,
+    tray_enabled: bool,
+    global_shortcuts_enabled: bool,
+    visualizer_enabled: bool,
+    active_profile: AudioProfile,
+    equalizer: EqualizerSettings,
+    effects: EffectsSettings,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            accent: Accent::Violet,
+            preferred_output: None,
+            preferred_input: None,
+            restore_preferred_devices: true,
+            tray_enabled: true,
+            global_shortcuts_enabled: true,
+            visualizer_enabled: true,
+            active_profile: AudioProfile::Flat,
+            equalizer: EqualizerSettings::default(),
+            effects: EffectsSettings::default(),
+        }
+    }
 }
 
 impl Preferences {
@@ -43,5 +75,160 @@ impl Preferences {
 
     pub fn set_accent(&mut self, accent: Accent) {
         self.accent = accent;
+    }
+
+    pub fn preferred_output(&self) -> Option<&str> {
+        self.preferred_output.as_deref()
+    }
+
+    pub fn preferred_input(&self) -> Option<&str> {
+        self.preferred_input.as_deref()
+    }
+
+    pub fn preferred_device(&self, kind: DeviceKind) -> Option<&str> {
+        match kind {
+            DeviceKind::Output => self.preferred_output(),
+            DeviceKind::Input => self.preferred_input(),
+        }
+    }
+
+    pub fn set_preferred_device(&mut self, kind: DeviceKind, device_id: Option<&str>) {
+        let value = device_id.map(str::to_owned);
+        match kind {
+            DeviceKind::Output => self.preferred_output = value,
+            DeviceKind::Input => self.preferred_input = value,
+        }
+    }
+
+    pub fn restore_preferred_devices(&self) -> bool {
+        self.restore_preferred_devices
+    }
+
+    pub fn set_restore_preferred_devices(&mut self, enabled: bool) {
+        self.restore_preferred_devices = enabled;
+    }
+
+    pub fn tray_enabled(&self) -> bool {
+        self.tray_enabled
+    }
+
+    pub fn set_tray_enabled(&mut self, enabled: bool) {
+        self.tray_enabled = enabled;
+    }
+
+    pub fn global_shortcuts_enabled(&self) -> bool {
+        self.global_shortcuts_enabled
+    }
+
+    pub fn set_global_shortcuts_enabled(&mut self, enabled: bool) {
+        self.global_shortcuts_enabled = enabled;
+    }
+
+    pub fn visualizer_enabled(&self) -> bool {
+        self.visualizer_enabled
+    }
+
+    pub fn set_visualizer_enabled(&mut self, enabled: bool) {
+        self.visualizer_enabled = enabled;
+    }
+
+    pub fn active_profile(&self) -> AudioProfile {
+        self.active_profile
+    }
+
+    pub fn set_active_profile(&mut self, profile: AudioProfile) {
+        self.active_profile = profile;
+    }
+
+    pub fn equalizer(&self) -> &EqualizerSettings {
+        &self.equalizer
+    }
+
+    pub fn equalizer_mut(&mut self) -> &mut EqualizerSettings {
+        &mut self.equalizer
+    }
+
+    pub fn effects(&self) -> &EffectsSettings {
+        &self.effects
+    }
+
+    pub fn effects_mut(&mut self) -> &mut EffectsSettings {
+        &mut self.effects
+    }
+
+    pub fn apply_audio_profile(&mut self, profile: AudioProfile) {
+        self.active_profile = profile;
+        profile.apply_to(&mut self.equalizer, &mut self.effects);
+    }
+
+    pub fn sanitize_dsp(&mut self) {
+        self.equalizer.sanitize();
+        self.effects.sanitize();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Accent, Preferences};
+    use crate::audio::DeviceKind;
+    use crate::dsp::{AudioProfile, MAX_GAIN_DB};
+
+    #[test]
+    fn defaults_restore_preferences_and_enable_integrations() {
+        let preferences = Preferences::default();
+
+        assert_eq!(preferences.accent(), Accent::Violet);
+        assert_eq!(preferences.preferred_output(), None);
+        assert_eq!(preferences.preferred_input(), None);
+        assert!(preferences.restore_preferred_devices());
+        assert!(preferences.tray_enabled());
+        assert!(preferences.global_shortcuts_enabled());
+    }
+
+    #[test]
+    fn stores_preferred_devices_per_kind() {
+        let mut preferences = Preferences::default();
+
+        preferences.set_preferred_device(DeviceKind::Output, Some("output-speakers"));
+        preferences.set_preferred_device(DeviceKind::Input, Some("input-mic"));
+
+        assert_eq!(
+            preferences.preferred_device(DeviceKind::Output),
+            Some("output-speakers")
+        );
+        assert_eq!(
+            preferences.preferred_device(DeviceKind::Input),
+            Some("input-mic")
+        );
+
+        preferences.set_preferred_device(DeviceKind::Output, None);
+        assert_eq!(preferences.preferred_device(DeviceKind::Output), None);
+        assert_eq!(
+            preferences.preferred_device(DeviceKind::Input),
+            Some("input-mic")
+        );
+    }
+
+    #[test]
+    fn stores_dsp_profile_and_sanitizes_settings() {
+        let mut preferences = Preferences::default();
+        assert!(preferences.visualizer_enabled());
+
+        preferences.set_visualizer_enabled(false);
+        assert!(!preferences.visualizer_enabled());
+
+        preferences.apply_audio_profile(AudioProfile::Movie);
+        assert_eq!(preferences.active_profile(), AudioProfile::Movie);
+        assert_eq!(
+            preferences.equalizer().gains_db(),
+            &AudioProfile::Movie.gains_db()
+        );
+        assert_eq!(preferences.effects(), &AudioProfile::Movie.effects());
+
+        preferences.equalizer_mut().set_band_gain(0, 99.0);
+        preferences.effects_mut().set_bass_boost(-5.0);
+        preferences.sanitize_dsp();
+        assert_eq!(preferences.equalizer().gain_db(0), Some(MAX_GAIN_DB));
+        assert_eq!(preferences.effects().bass_boost_db(), 0.0);
     }
 }

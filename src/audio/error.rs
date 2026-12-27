@@ -5,6 +5,8 @@ pub enum AudioError {
     BackendUnavailable(String),
     DeviceNotFound(String),
     StreamNotFound(String),
+    CardNotFound(String),
+    ProfileNotFound(String),
     InvalidVolume(f32),
     OperationFailed(String),
 }
@@ -17,6 +19,8 @@ impl fmt::Display for AudioError {
             }
             Self::DeviceNotFound(id) => write!(f, "audio device not found: {id}"),
             Self::StreamNotFound(id) => write!(f, "audio stream not found: {id}"),
+            Self::CardNotFound(id) => write!(f, "audio card not found: {id}"),
+            Self::ProfileNotFound(name) => write!(f, "card profile not found: {name}"),
             Self::InvalidVolume(volume) => {
                 write!(f, "volume must be between 0.0 and 1.0, got {volume}")
             }
