@@ -44,16 +44,11 @@ sit alongside Caelestia Shell and Hyprland.
 - **Unified device view** — inspect all known output and input devices plus
   sound cards and Bluetooth profiles, and switch active card/Bluetooth
   profiles in place. Unavailable card profiles are hidden.
-- **10-band equalizer and effects** — tune 10 EQ bands, bass boost, and clarity
-  processing through a PipeWire filter chain, with one-click **Flat**,
-  **Gaming**, **Music**, **Voice**, and **Movie** audio profiles.
-- **Spectrum visualizer** — live FFT spectrum of the default output monitor,
-  rendered while the DSP & EQ tab is open.
 - **Device and stream history** — browse previously seen devices and
   application streams, persisted across restarts.
-- **Persistent preferences** — active profile, equalizer/effects state,
-  theme mode, accent, preferred output/input devices, and integration toggles
-  are saved under `~/.config/swara/`. Reset saved device memory or all settings
+- **Persistent preferences** — theme mode, accent, preferred output/input
+  devices, and integration toggles are saved under `~/.config/swara/`.
+  Reset saved device memory or all settings
   from the Settings tab or with `swara reset devices` / `swara reset all`.
   Reset returns the default speaker and microphone to the machine's built-in
   audio.
@@ -167,15 +162,9 @@ desktop-file-validate assets/swara.desktop
 ## Usage
 
 Swara opens on the **Playback** tab. Use the sidebar or keyboard shortcuts to
-switch between Playback, Recording, Devices, DSP & EQ, History, and Settings.
+switch between Playback, Recording, Devices, History, and Settings.
 Volume sliders, mute buttons, default-device buttons, stream routing chips,
 and card profile selectors apply changes directly to PipeWire/PulseAudio.
-
-The **DSP & EQ** tab edits the 10-band equalizer, bass boost, clarity, and
-audio profile presets. Non-flat equalizer/effects settings start a standalone
-PipeWire filter chain (`pipewire -c ~/.config/swara/filter-chain.conf`) and
-route playback streams through the `swara_dsp_input` sink. Bypassing DSP stops
-the filter chain and moves streams back to the default output.
 
 ### CLI and desktop integration
 
@@ -187,8 +176,6 @@ swara status
 swara show
 swara mute
 swara volume up
-swara profile set music
-swara dsp on
 swara reset devices
 ```
 
@@ -202,7 +189,7 @@ bind syntax, the optional quick-action script, and Caelestia notes.
 
 | Action              | Shortcut                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------- |
-| Switch tab          | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` DSP & EQ, `Ctrl+5` History, `Ctrl+6` Settings |
+| Switch tab          | `Ctrl+1` Playback, `Ctrl+2` Recording, `Ctrl+3` Devices, `Ctrl+4` History, `Ctrl+5` Settings |
 | Cycle tabs          | `Ctrl+Tab`, `Ctrl+Shift+Tab`                                                                              |
 | Refresh audio state | `Ctrl+R` or `F5`                                                                                          |
 | Quit                | `Ctrl+Q`                                                                                                  |
@@ -215,9 +202,8 @@ Shortcuts apply while the Swara window is focused.
 | --------------- | ------------------------------------------------- |
 | Language        | Rust 1.85+ (edition 2024)                         |
 | UI              | GPUI                                              |
-| Audio server    | PipeWire + `libpipewire-module-filter-chain`      |
+| Audio server    | PipeWire                                          |
 | Audio interface | PulseAudio protocol via `pipewire-pulse`          |
-| DSP / FFT       | PipeWire filter chain, `rustfft`                  |
 | Desktop         | System tray (`ksni`), Unix IPC, Caelestia/Hyprland CLI |
 | Concurrency     | GPUI executor, worker/event threads, `async-channel` |
 | Serialization   | Serde + JSON under `~/.config/swara/`             |
@@ -230,12 +216,10 @@ src/
 ├── audio/       domain models, backend trait, mock backend, PulseAudio client,
 │                event listener, and background audio service
 ├── config/      preferences, device/stream history, and JSON config store
-├── dsp/         equalizer/effects models, audio profiles, filter-chain manager,
-│                and FFT spectrum visualizer
 ├── integration/ Unix-socket IPC/CLI server and system tray
 ├── state/       AudioState with optimistic updates and error tracking
 ├── ui/          GPUI views, reusable components, shell, and theme tokens
-├── app.rs       root view, actions, persistence, DSP/tray/IPC wiring
+├── app.rs       root view, actions, persistence, tray/IPC wiring
 └── main.rs      GUI entry point and CLI command dispatch
 scripts/         Caelestia Shell quick-action helper
 ```

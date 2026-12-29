@@ -25,12 +25,6 @@ pub enum IpcCommand {
     VolumeDown,
     OutputList,
     OutputSet { device_id: String },
-    ProfileSet { profile: String },
-    ProfileNext,
-    DspSet { enabled: bool },
-    EqSet { band: usize, gain_db: f32 },
-    EffectsBass { gain_db: f32 },
-    EffectsClarity { gain_db: f32 },
     History,
     ResetDevices,
     ResetAll,
@@ -53,33 +47,6 @@ impl IpcCommand {
             ("output", ["set", device_id]) => Ok(Self::OutputSet {
                 device_id: (*device_id).to_string(),
             }),
-            ("profile", ["next"]) => Ok(Self::ProfileNext),
-            ("profile", ["set", profile]) => Ok(Self::ProfileSet {
-                profile: (*profile).to_string(),
-            }),
-            ("dsp", ["on"]) => Ok(Self::DspSet { enabled: true }),
-            ("dsp", ["off"]) => Ok(Self::DspSet { enabled: false }),
-            ("eq", [band, gain]) => {
-                let band = band
-                    .parse::<usize>()
-                    .map_err(|_| format!("invalid equalizer band: {band}"))?;
-                let gain_db = gain
-                    .parse::<f32>()
-                    .map_err(|_| format!("invalid gain: {gain}"))?;
-                Ok(Self::EqSet { band, gain_db })
-            }
-            ("effects", ["bass", gain]) => {
-                let gain_db = gain
-                    .parse::<f32>()
-                    .map_err(|_| format!("invalid gain: {gain}"))?;
-                Ok(Self::EffectsBass { gain_db })
-            }
-            ("effects", ["clarity", gain]) => {
-                let gain_db = gain
-                    .parse::<f32>()
-                    .map_err(|_| format!("invalid gain: {gain}"))?;
-                Ok(Self::EffectsClarity { gain_db })
-            }
             ("history", []) => Ok(Self::History),
             ("reset", ["devices"]) => Ok(Self::ResetDevices),
             ("reset", ["all"]) | ("reset", []) => Ok(Self::ResetAll),
@@ -285,23 +252,6 @@ mod tests {
             })
         );
         assert_eq!(
-            IpcCommand::parse("profile set music"),
-            Ok(IpcCommand::ProfileSet {
-                profile: "music".into()
-            })
-        );
-        assert_eq!(
-            IpcCommand::parse("eq 3 -2.5"),
-            Ok(IpcCommand::EqSet {
-                band: 3,
-                gain_db: -2.5
-            })
-        );
-        assert_eq!(
-            IpcCommand::parse("effects bass 4"),
-            Ok(IpcCommand::EffectsBass { gain_db: 4.0 })
-        );
-        assert_eq!(
             IpcCommand::parse("reset devices"),
             Ok(IpcCommand::ResetDevices)
         );
@@ -310,7 +260,10 @@ mod tests {
         assert!(IpcCommand::parse("reset unknown").is_err());
         assert!(IpcCommand::parse("").is_err());
         assert!(IpcCommand::parse("unknown").is_err());
-        assert!(IpcCommand::parse("eq x 4").is_err());
+        assert!(IpcCommand::parse("dsp on").is_err());
+        assert!(IpcCommand::parse("eq 0 3").is_err());
+        assert!(IpcCommand::parse("effects bass 4").is_err());
+        assert!(IpcCommand::parse("profile set music").is_err());
     }
 
     #[test]

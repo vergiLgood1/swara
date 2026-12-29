@@ -4,8 +4,8 @@ use gpui::{
 use gpui_platform::application;
 
 use swara::app::{
-    NextTab, PrevTab, Quit, Refresh, ShowDevices, ShowDsp, ShowHistory, ShowPlayback,
-    ShowRecording, ShowSettings, SwaraApp,
+    NextTab, PrevTab, Quit, Refresh, ShowDevices, ShowHistory, ShowPlayback, ShowRecording,
+    ShowSettings, SwaraApp,
 };
 use swara::assets::Assets;
 use swara::integration::{IpcCommand, send_command};
@@ -30,9 +30,8 @@ fn run_gui() {
             KeyBinding::new("ctrl-1", ShowPlayback, None),
             KeyBinding::new("ctrl-2", ShowRecording, None),
             KeyBinding::new("ctrl-3", ShowDevices, None),
-            KeyBinding::new("ctrl-4", ShowDsp, None),
-            KeyBinding::new("ctrl-5", ShowHistory, None),
-            KeyBinding::new("ctrl-6", ShowSettings, None),
+            KeyBinding::new("ctrl-4", ShowHistory, None),
+            KeyBinding::new("ctrl-5", ShowSettings, None),
         ]);
 
         let bounds = Bounds::centered(None, size(px(1040.0), px(760.0)), cx);
@@ -103,17 +102,11 @@ Usage:
 
 Commands:
   show                           Focus the running Swara window
-  status                         Show active profile, DSP, and default output
+  status                         Show default output, volume, and mute state
   mute                           Toggle mute on the default output
   volume up | volume down        Adjust default output volume by 5%
   output list                    List output devices
   output set <device-id>         Set the default output device
-  profile next                   Cycle audio profiles
-  profile set <profile>          Set flat, gaming, music, voice, or movie
-  dsp on | dsp off               Enable or bypass DSP processing
-  eq <band> <gain-db>            Set equalizer band 0-9 gain in dB (-12 to 12)
-  effects bass <gain-db>         Set bass boost in dB (0 to 12)
-  effects clarity <gain-db>      Set clarity boost in dB (0 to 12)
   history                        Show recorded device and stream history
   reset devices                  Clear device memory and select built-in audio
   reset all                      Reset settings and select built-in audio

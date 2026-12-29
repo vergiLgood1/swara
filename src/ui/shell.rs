@@ -2,7 +2,7 @@ use gpui::{ClickEvent, Context, Div, FontWeight, Rgba, Window, div, prelude::*, 
 
 use crate::app::SwaraApp;
 use crate::ui::components::pill_button;
-use crate::ui::{Tab, devices, dsp, history, playback, recording, settings, theme};
+use crate::ui::{Tab, devices, history, playback, recording, settings, theme};
 
 pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     let accent = theme::accent();
@@ -15,7 +15,6 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         Tab::Playback => playback::render(app, cx),
         Tab::Recording => recording::render(app, cx),
         Tab::Devices => devices::render(app, cx),
-        Tab::Dsp => dsp::render(app, cx),
         Tab::History => history::render(app, cx),
         Tab::Settings => settings::render(app, cx),
     };

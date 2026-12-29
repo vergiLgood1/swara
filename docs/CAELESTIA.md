@@ -34,11 +34,6 @@ swara mute
 swara volume up
 swara output list
 swara output set alsa_output.pci-0000_00_1f.3.analog-stereo
-swara profile set music
-swara profile next
-swara dsp on
-swara eq 0 3.5
-swara effects bass 4
 swara history
 swara reset devices
 swara reset all
@@ -86,8 +81,7 @@ commands:
 ```bash
 install -Dm755 scripts/swara-caelestia-toggle.sh ~/.local/bin/swara-caelestia-toggle
 swara-caelestia-toggle mute
-swara-caelestia-toggle profile
-swara-caelestia-toggle dsp
+swara-caelestia-toggle show
 ```
 
 ## Desktop integration settings
@@ -97,9 +91,7 @@ The Settings tab exposes:
 - **Appearance** — choose the dynamic Caelestia scheme or the built-in Swara
   palette with a fixed accent color.
 - **System tray** — left-click opens Swara, scroll adjusts default output
-  volume, and the menu offers volume, mute, profile, and quit actions.
-- **Spectrum visualizer** — toggles monitor capture while the DSP & EQ tab is
-  open.
+  volume, and the menu offers volume, mute, and quit actions.
 - **Restore preferred devices** — re-selects the last default output/input
   after reconnect.
 - **CLI / IPC** — shows the active Unix socket path for external control.

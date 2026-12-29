@@ -145,50 +145,34 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
         None => format!("Listening at {}", app.ipc_socket().display()),
     };
 
-    let integration = panel(
-        "Desktop integration",
-        "Tray, CLI control, and visualizer capture.",
-    )
-    .child(toggle_row(
-        "tray-toggle",
-        "System tray",
-        tray_detail,
-        app.preferences().tray_enabled(),
-        accent,
-        cx.listener(
-            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
-                let enabled = !app.preferences().tray_enabled();
-                app.set_tray_enabled(enabled, cx);
-            },
-        ),
-    ))
-    .child(toggle_row(
-        "visualizer-toggle",
-        "Spectrum visualizer",
-        "Captures the output monitor while DSP & EQ tab is open.".to_string(),
-        app.preferences().visualizer_enabled(),
-        accent,
-        cx.listener(
-            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
-                let enabled = !app.preferences().visualizer_enabled();
-                app.set_visualizer_enabled(enabled, cx);
-            },
-        ),
-    ))
-    .child(toggle_row(
-        "restore-devices-toggle",
-        "Restore preferred devices",
-        "Re-select saved output and input after devices reconnect.".to_string(),
-        app.preferences().restore_preferred_devices(),
-        accent,
-        cx.listener(
-            |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
-                let enabled = !app.preferences().restore_preferred_devices();
-                app.set_restore_preferred_devices(enabled, cx);
-            },
-        ),
-    ))
-    .child(info_row("CLI / IPC", ipc_detail, None));
+    let integration = panel("Desktop integration", "Tray and CLI control.")
+        .child(toggle_row(
+            "tray-toggle",
+            "System tray",
+            tray_detail,
+            app.preferences().tray_enabled(),
+            accent,
+            cx.listener(
+                |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                    let enabled = !app.preferences().tray_enabled();
+                    app.set_tray_enabled(enabled, cx);
+                },
+            ),
+        ))
+        .child(toggle_row(
+            "restore-devices-toggle",
+            "Restore preferred devices",
+            "Re-select saved output and input after devices reconnect.".to_string(),
+            app.preferences().restore_preferred_devices(),
+            accent,
+            cx.listener(
+                |app: &mut SwaraApp, _: &ClickEvent, _: &mut Window, cx: &mut Context<SwaraApp>| {
+                    let enabled = !app.preferences().restore_preferred_devices();
+                    app.set_restore_preferred_devices(enabled, cx);
+                },
+            ),
+        ))
+        .child(info_row("CLI / IPC", ipc_detail, None));
 
     let reset = panel(
         "Reset",
@@ -234,7 +218,7 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
     )
     .child(shortcut_row(
         "Switch tabs",
-        &["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"],
+        &["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
     ))
     .child(shortcut_row("Cycle tabs", &["Ctrl+Tab", "Ctrl+Shift+Tab"]))
     .child(shortcut_row("Refresh audio", &["Ctrl+R", "F5"]))
@@ -260,9 +244,6 @@ pub fn render(app: &SwaraApp, cx: &mut Context<SwaraApp>) -> Div {
 
     if let Some(error) = app.config_error() {
         content = content.child(error_banner(format!("Config error: {error}")));
-    }
-    if let Some(error) = app.dsp_error() {
-        content = content.child(error_banner(format!("DSP error: {error}")));
     }
 
     content

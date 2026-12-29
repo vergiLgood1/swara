@@ -69,20 +69,16 @@ The MVP is Linux-only. The audio backend should be abstracted to avoid excessive
 
 ### 2.2 Future Features — Should Have / Could Have
 
-- Audio equalizer.
-- Audio spectrum visualizer.
 - Audio device profile switching.
 - Per-channel volume adjustment (L/R).
-- Audio effects and enhancement.
 - Persistent preferred device.
 - Global keyboard shortcuts.
 - System tray integration.
 - Caelestia Shell quick-toggle integration.
-- Audio profiles (Gaming, Music, Voice, Movie).
 - Bluetooth audio profile management.
 - Device and stream history.
 
-Equalizer, effects, and spectrum visualization are out of MVP scope because they increase audio-processing complexity.
+Equalizer DSP, effects, audio profiles, and spectrum visualization are out of scope for the production application because they increase audio-processing complexity.
 
 ## 3. User Requirements
 
@@ -101,8 +97,7 @@ Equalizer, effects, and spectrum visualization are out of MVP scope because they
 | US-09 | I want device changes to be detected automatically.        | P0       |
 | US-10 | I want to choose the default audio device.                 | P0       |
 | US-11 | I want to adjust L/R audio channels.                       | P1       |
-| US-12 | I want to configure an equalizer.                          | P2       |
-| US-13 | I want to integrate the app with Caelestia Shell.          | P1       |
+| US-12 | I want to integrate the app with Caelestia Shell.          | P1       |
 
 ## 4. UI/UX Design
 

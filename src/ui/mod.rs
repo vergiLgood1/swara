@@ -1,7 +1,6 @@
 pub mod components;
 mod controls;
 pub mod devices;
-pub mod dsp;
 pub mod history;
 pub mod playback;
 pub mod recording;
@@ -18,17 +17,15 @@ pub enum Tab {
     Playback,
     Recording,
     Devices,
-    Dsp,
     History,
     Settings,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [
+    pub const ALL: [Tab; 5] = [
         Self::Playback,
         Self::Recording,
         Self::Devices,
-        Self::Dsp,
         Self::History,
         Self::Settings,
     ];
@@ -38,7 +35,6 @@ impl Tab {
             Self::Playback => "Playback",
             Self::Recording => "Recording",
             Self::Devices => "Devices",
-            Self::Dsp => "DSP & EQ",
             Self::History => "History",
             Self::Settings => "Settings",
         }
@@ -49,7 +45,6 @@ impl Tab {
             Self::Playback => "icons/playback.svg",
             Self::Recording => "icons/recording.svg",
             Self::Devices => "icons/devices.svg",
-            Self::Dsp => "icons/dsp.svg",
             Self::History => "icons/history.svg",
             Self::Settings => "icons/settings.svg",
         }
@@ -59,8 +54,7 @@ impl Tab {
         match self {
             Self::Playback => Self::Recording,
             Self::Recording => Self::Devices,
-            Self::Devices => Self::Dsp,
-            Self::Dsp => Self::History,
+            Self::Devices => Self::History,
             Self::History => Self::Settings,
             Self::Settings => Self::Playback,
         }
@@ -71,8 +65,7 @@ impl Tab {
             Self::Playback => Self::Settings,
             Self::Recording => Self::Playback,
             Self::Devices => Self::Recording,
-            Self::Dsp => Self::Devices,
-            Self::History => Self::Dsp,
+            Self::History => Self::Devices,
             Self::Settings => Self::History,
         }
     }
@@ -193,7 +186,6 @@ mod tests {
         for expected in [
             Tab::Recording,
             Tab::Devices,
-            Tab::Dsp,
             Tab::History,
             Tab::Settings,
             Tab::Playback,
@@ -204,7 +196,6 @@ mod tests {
         for expected in [
             Tab::Settings,
             Tab::History,
-            Tab::Dsp,
             Tab::Devices,
             Tab::Recording,
             Tab::Playback,

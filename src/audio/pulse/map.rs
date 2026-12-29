@@ -14,7 +14,6 @@ pub(super) fn outputs(
     let default = server.default_sink_name.as_deref();
     sinks
         .iter()
-        .filter(|sink| !is_swara_processing_sink(sink.name.as_c_str()))
         .map(|sink| AudioDevice {
             id: cstr_to_string(sink.name.as_c_str()),
             name: display_name(sink.name.as_c_str(), sink.description.as_deref()),
@@ -105,7 +104,6 @@ pub(super) fn cards(cards: &[CardInfo]) -> Vec<AudioCard> {
 pub(super) fn streams(inputs: &[SinkInputInfo], sinks: &[SinkInfo]) -> Vec<AudioStream> {
     inputs
         .iter()
-        .filter(|input| !is_swara_processing_stream(&input.props))
         .map(|input| {
             let application_name = prop_string(&input.props, Prop::ApplicationName)
                 .or_else(|| non_empty_string(input.name.as_c_str()))
@@ -207,10 +205,6 @@ fn card_name_for(cards: &[CardInfo], card_index: Option<u32>) -> Option<String> 
         .map(|card| cstr_to_string(card.name.as_c_str()))
 }
 
-fn is_swara_processing_sink(name: &CStr) -> bool {
-    name.to_bytes().starts_with(b"swara_dsp")
-}
-
 fn cstr_to_string(value: &CStr) -> String {
     value.to_string_lossy().into_owned()
 }
@@ -244,18 +238,6 @@ fn raw_prop_string(raw: &[u8]) -> Option<String> {
         return None;
     }
     Some(String::from_utf8_lossy(&raw[..end]).into_owned())
-}
-
-fn is_swara_processing_stream(props: &Props) -> bool {
-    if prop_string(props, Prop::MediaName).as_deref() == Some("Swara Equalizer")
-        || prop_string(props, Prop::ApplicationName).as_deref() == Some("Swara Equalizer")
-    {
-        return true;
-    }
-    props
-        .get_bytes(c"node.name")
-        .and_then(raw_prop_string)
-        .is_some_and(|name| name.starts_with("swara_dsp"))
 }
 
 #[cfg(test)]
@@ -463,20 +445,6 @@ mod tests {
 
         let stream = streams(&[input], &[]).remove(0);
         assert_eq!(stream.media_name.as_deref(), Some("Title"));
-    }
-
-    #[test]
-    fn hides_swara_internal_filter_chain_streams() {
-        let mut internal = stream_input_fixture();
-        internal.props = Props::new();
-        internal.props.set(Prop::MediaName, c"Swara Equalizer");
-        internal
-            .props
-            .set_bytes(c"node.name", b"swara_dsp_output\0");
-
-        let mapped = streams(&[stream_input_fixture(), internal], &[sink_fixture()]);
-        assert_eq!(mapped.len(), 1);
-        assert_eq!(mapped[0].application_name, "Firefox");
     }
 
     #[test]

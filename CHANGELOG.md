@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+
+- Removed the DSP & EQ tab, 10-band equalizer, audio effect presets, audio
+  profile commands, spectrum visualizer, and PipeWire filter-chain management
+  from the production application. Legacy `equalizer`, `effects`,
+  `visualizer_enabled`, and `active_profile` preference keys are ignored when
+  loading existing `preferences.json` files.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

@@ -144,8 +144,6 @@ mod tests {
         preferences.set_theme_mode(crate::config::ThemeMode::Swara);
         preferences.set_preferred_device(DeviceKind::Output, Some("output-headphones"));
         preferences.set_restore_preferred_devices(false);
-        preferences.apply_audio_profile(crate::dsp::AudioProfile::Music);
-        preferences.set_visualizer_enabled(false);
         let mut history = AudioHistory::default();
         history.devices.push(crate::config::DeviceHistoryEntry {
             id: "output-speakers".into(),
@@ -162,6 +160,36 @@ mod tests {
         assert_eq!(store.load_history(), history);
         assert!(store.preferences_path().exists());
         assert!(store.history_path().exists());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn ignores_legacy_dsp_preferences() {
+        let directory = temp_dir("legacy-dsp");
+        let store = ConfigStore::with_dir(&directory);
+        fs::write(
+            store.preferences_path(),
+            r#"{
+                "accent": "teal",
+                "theme_mode": "swara",
+                "preferred_output": "output-headphones",
+                "visualizer_enabled": true,
+                "active_profile": "music",
+                "equalizer": { "enabled": true, "gains_db": [3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+                "effects": { "enabled": true, "bass_boost_db": 4.0, "clarity_db": 2.0 }
+            }"#,
+        )
+        .unwrap();
+
+        let preferences = store.load_preferences();
+
+        assert_eq!(preferences.accent(), crate::config::Accent::Teal);
+        assert_eq!(preferences.theme_mode(), crate::config::ThemeMode::Swara);
+        assert_eq!(
+            preferences.preferred_device(DeviceKind::Output),
+            Some("output-headphones")
+        );
+        assert!(preferences.tray_enabled());
         fs::remove_dir_all(directory).unwrap();
     }
 

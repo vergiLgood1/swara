@@ -2,7 +2,7 @@ use std::fmt;
 
 use async_channel::Sender;
 use ksni::blocking::{Handle, TrayMethods};
-use ksni::menu::{MenuItem, StandardItem, SubMenu};
+use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Orientation, Tray};
 
 use super::ipc::IpcCommand;
@@ -90,30 +90,6 @@ impl Tray for SwaraTray {
             }
             .into(),
         ];
-
-        let profiles = crate::dsp::AudioProfile::ALL
-            .into_iter()
-            .map(|profile| {
-                StandardItem {
-                    label: profile.label().to_string(),
-                    activate: Box::new(move |tray: &mut Self| {
-                        tray.send(IpcCommand::ProfileSet {
-                            profile: profile.label().to_ascii_lowercase(),
-                        });
-                    }),
-                    ..Default::default()
-                }
-                .into()
-            })
-            .collect::<Vec<MenuItem<Self>>>();
-        items.push(
-            SubMenu {
-                label: "Audio profiles".to_string(),
-                submenu: profiles,
-                ..Default::default()
-            }
-            .into(),
-        );
 
         items.push(MenuItem::Separator);
         items.push(
@@ -204,7 +180,7 @@ mod tests {
         let tray = SwaraTray::new(tx);
         let menu = tray.menu();
         assert!(menu.len() >= 5);
-        assert!(menu.iter().any(|item| matches!(item, MenuItem::SubMenu(_))));
+        assert!(!menu.iter().any(|item| matches!(item, MenuItem::SubMenu(_))));
         assert_eq!(tray.id(), "swara");
     }
 }

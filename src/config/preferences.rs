@@ -2,7 +2,6 @@ use gpui::{Rgba, rgb};
 use serde::{Deserialize, Serialize};
 
 use crate::audio::DeviceKind;
-use crate::dsp::{AudioProfile, EffectsSettings, EqualizerSettings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -64,10 +63,6 @@ pub struct Preferences {
     preferred_input: Option<String>,
     restore_preferred_devices: bool,
     tray_enabled: bool,
-    visualizer_enabled: bool,
-    active_profile: AudioProfile,
-    equalizer: EqualizerSettings,
-    effects: EffectsSettings,
 }
 
 impl Default for Preferences {
@@ -79,10 +74,6 @@ impl Default for Preferences {
             preferred_input: None,
             restore_preferred_devices: true,
             tray_enabled: true,
-            visualizer_enabled: true,
-            active_profile: AudioProfile::Flat,
-            equalizer: EqualizerSettings::default(),
-            effects: EffectsSettings::default(),
         }
     }
 }
@@ -148,55 +139,12 @@ impl Preferences {
     pub fn set_tray_enabled(&mut self, enabled: bool) {
         self.tray_enabled = enabled;
     }
-
-    pub fn visualizer_enabled(&self) -> bool {
-        self.visualizer_enabled
-    }
-
-    pub fn set_visualizer_enabled(&mut self, enabled: bool) {
-        self.visualizer_enabled = enabled;
-    }
-
-    pub fn active_profile(&self) -> AudioProfile {
-        self.active_profile
-    }
-
-    pub fn set_active_profile(&mut self, profile: AudioProfile) {
-        self.active_profile = profile;
-    }
-
-    pub fn equalizer(&self) -> &EqualizerSettings {
-        &self.equalizer
-    }
-
-    pub fn equalizer_mut(&mut self) -> &mut EqualizerSettings {
-        &mut self.equalizer
-    }
-
-    pub fn effects(&self) -> &EffectsSettings {
-        &self.effects
-    }
-
-    pub fn effects_mut(&mut self) -> &mut EffectsSettings {
-        &mut self.effects
-    }
-
-    pub fn apply_audio_profile(&mut self, profile: AudioProfile) {
-        self.active_profile = profile;
-        profile.apply_to(&mut self.equalizer, &mut self.effects);
-    }
-
-    pub fn sanitize_dsp(&mut self) {
-        self.equalizer.sanitize();
-        self.effects.sanitize();
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Accent, Preferences, ThemeMode};
     use crate::audio::DeviceKind;
-    use crate::dsp::{AudioProfile, MAX_GAIN_DB};
 
     #[test]
     fn defaults_restore_preferences_and_enable_integrations() {
@@ -246,28 +194,5 @@ mod tests {
         assert_eq!(preferences.preferred_device(DeviceKind::Output), None);
         assert_eq!(preferences.preferred_device(DeviceKind::Input), None);
         assert!(preferences.restore_preferred_devices());
-    }
-
-    #[test]
-    fn stores_dsp_profile_and_sanitizes_settings() {
-        let mut preferences = Preferences::default();
-        assert!(preferences.visualizer_enabled());
-
-        preferences.set_visualizer_enabled(false);
-        assert!(!preferences.visualizer_enabled());
-
-        preferences.apply_audio_profile(AudioProfile::Movie);
-        assert_eq!(preferences.active_profile(), AudioProfile::Movie);
-        assert_eq!(
-            preferences.equalizer().gains_db(),
-            &AudioProfile::Movie.gains_db()
-        );
-        assert_eq!(preferences.effects(), &AudioProfile::Movie.effects());
-
-        preferences.equalizer_mut().set_band_gain(0, 99.0);
-        preferences.effects_mut().set_bass_boost(-5.0);
-        preferences.sanitize_dsp();
-        assert_eq!(preferences.equalizer().gain_db(0), Some(MAX_GAIN_DB));
-        assert_eq!(preferences.effects().bass_boost_db(), 0.0);
     }
 }

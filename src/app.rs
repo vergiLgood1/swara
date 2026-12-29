@@ -11,10 +11,6 @@ use crate::audio::{
     builtin_device_target,
 };
 use crate::config::{Accent, AudioHistory, ConfigStore, Preferences, ThemeMode, now_unix_secs};
-use crate::dsp::{
-    AudioProfile, DSP_SINK_NAME, EQ_BAND_COUNT, FilterChainManager, VisualizerController,
-    dsp_is_active,
-};
 use crate::integration::{IpcCommand, IpcServer, TrayController, ipc_socket_path};
 use crate::state::AudioState;
 use crate::ui::components::{SliderHandle, SliderHandlers, volume_slider};
@@ -30,17 +26,15 @@ actions!(
         ShowPlayback,
         ShowRecording,
         ShowDevices,
-        ShowDsp,
         ShowHistory,
         ShowSettings
     ]
 );
 
 const VOLUME_STEP: f32 = 0.05;
-const DSP_ROUTE_RETRY: Duration = Duration::from_millis(300);
-const VISUALIZER_REFRESH: Duration = Duration::from_millis(60);
 const THEME_REFRESH: Duration = Duration::from_millis(500);
 const BUILTIN_RESET_RETRY: Duration = Duration::from_millis(500);
+const RESET_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SliderTarget {
@@ -73,11 +67,6 @@ pub struct SwaraApp {
     active_tab: Tab,
     drag: Option<ActiveDrag>,
     focus_handle: FocusHandle,
-    filter_chain: FilterChainManager,
-    visualizer: VisualizerController,
-    dsp_error: Option<String>,
-    dsp_was_active: bool,
-    last_dsp_route_attempt: Option<Instant>,
     ipc_server: Option<IpcServer>,
     ipc_error: Option<String>,
     tray: TrayController,
@@ -91,11 +80,8 @@ impl SwaraApp {
         let audio = AudioState::new(service.backend_name());
         let updates = service.subscribe();
         let store = ConfigStore::default_location();
-        let mut preferences = store.load_preferences();
-        preferences.sanitize_dsp();
+        let preferences = store.load_preferences();
         let history = store.load_history();
-        let filter_chain = FilterChainManager::new(store.directory().to_path_buf());
-        let visualizer = VisualizerController::new();
         let scheme_watcher = theme::SchemeWatcher::new();
         let (action_tx, action_rx) = async_channel::unbounded::<IpcCommand>();
 
@@ -132,14 +118,10 @@ impl SwaraApp {
 
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(VISUALIZER_REFRESH).await;
-                let updated = this.update(cx, |app, cx| {
-                    app.maintain_dsp_route();
+                cx.background_executor().timer(RESET_POLL_INTERVAL).await;
+                let updated = this.update(cx, |app, _cx| {
                     if app.pending_builtin_reset.is_some() {
                         app.maintain_builtin_reset();
-                    }
-                    if app.visualizer.is_running() {
-                        cx.notify();
                     }
                 });
                 if updated.is_err() {
@@ -201,11 +183,6 @@ impl SwaraApp {
             active_tab: Tab::Playback,
             drag: None,
             focus_handle: cx.focus_handle(),
-            filter_chain,
-            visualizer,
-            dsp_error: None,
-            dsp_was_active: false,
-            last_dsp_route_attempt: None,
             ipc_server,
             ipc_error,
             tray,
@@ -246,10 +223,6 @@ impl SwaraApp {
         self.config_error.as_deref()
     }
 
-    pub fn dsp_error(&self) -> Option<&str> {
-        self.dsp_error.as_deref()
-    }
-
     pub fn ipc_error(&self) -> Option<&str> {
         self.ipc_error.as_deref()
     }
@@ -267,14 +240,6 @@ impl SwaraApp {
 
     pub fn tray_running(&self) -> bool {
         self.tray.is_running()
-    }
-
-    pub fn dsp_running(&self) -> bool {
-        self.filter_chain.is_running()
-    }
-
-    pub fn visualizer_bands(&self) -> Vec<f32> {
-        self.visualizer.bands()
     }
 
     pub fn caelestia_scheme(&self) -> Option<&theme::CaelestiaScheme> {
@@ -345,17 +310,11 @@ impl SwaraApp {
         if self.pending_builtin_reset.is_some() {
             self.try_apply_builtin_defaults(Instant::now());
         }
-        if self.pending_builtin_reset.is_none() {
-            self.sync_dsp();
-            self.sync_visualizer();
-        }
     }
 
     fn maintain_builtin_reset(&mut self) {
         let now = Instant::now();
         if self.try_apply_builtin_defaults(now) {
-            self.sync_dsp();
-            self.sync_visualizer();
             return;
         }
         let should_refresh = self.pending_builtin_reset.as_ref().is_some_and(|pending| {
@@ -451,10 +410,7 @@ impl SwaraApp {
 
     fn begin_builtin_reset(&mut self) {
         self.pending_builtin_reset = Some(PendingBuiltinReset::default());
-        if self.try_apply_builtin_defaults(Instant::now()) {
-            self.sync_dsp();
-            self.sync_visualizer();
-        }
+        self.try_apply_builtin_defaults(Instant::now());
     }
 
     fn default_output_id(&self) -> Option<String> {
@@ -464,92 +420,6 @@ impl SwaraApp {
             .find(|device| device.is_default)
             .or_else(|| self.audio.outputs().first())
             .map(|device| device.id.clone())
-    }
-
-    fn sync_dsp(&mut self) {
-        let target = self.default_output_id();
-        let equalizer = self.preferences.equalizer().clone();
-        let effects = self.preferences.effects().clone();
-        let active = dsp_is_active(&equalizer, &effects);
-
-        if !active && self.dsp_was_active {
-            if let Some(target) = target.as_deref() {
-                let streams = self
-                    .audio
-                    .playback_streams()
-                    .iter()
-                    .filter(|stream| stream.device_id == DSP_SINK_NAME)
-                    .map(|stream| stream.id.clone())
-                    .collect::<Vec<_>>();
-                for stream_id in streams {
-                    self.service.move_stream(&stream_id, target);
-                }
-                if !self.audio.outputs().iter().any(|device| device.is_default) {
-                    self.audio.apply_default_device(target);
-                    self.service.set_default_device(target);
-                }
-            }
-            self.last_dsp_route_attempt = None;
-        }
-
-        match self
-            .filter_chain
-            .apply(&equalizer, &effects, target.as_deref())
-        {
-            Ok(true) => {
-                self.dsp_error = None;
-                self.dsp_was_active = true;
-                self.maintain_dsp_route();
-            }
-            Ok(false) => {
-                self.dsp_error = None;
-                self.dsp_was_active = false;
-                self.last_dsp_route_attempt = None;
-            }
-            Err(error) => {
-                self.dsp_error = Some(error.to_string());
-            }
-        }
-    }
-
-    fn maintain_dsp_route(&mut self) {
-        if !self.dsp_was_active || !self.filter_chain.is_running() {
-            return;
-        }
-        let now = Instant::now();
-        if self
-            .last_dsp_route_attempt
-            .is_some_and(|attempt| now.duration_since(attempt) < DSP_ROUTE_RETRY)
-        {
-            return;
-        }
-        let Some(target) = self.default_output_id() else {
-            return;
-        };
-        let pending = self
-            .audio
-            .playback_streams()
-            .iter()
-            .filter(|stream| stream.device_id == target && stream.device_id != DSP_SINK_NAME)
-            .map(|stream| stream.id.clone())
-            .collect::<Vec<_>>();
-        if pending.is_empty() {
-            return;
-        }
-        self.last_dsp_route_attempt = Some(now);
-        for stream_id in pending {
-            self.service.move_stream(&stream_id, DSP_SINK_NAME);
-        }
-    }
-
-    fn sync_visualizer(&mut self) {
-        let should_capture = self.active_tab == Tab::Dsp && self.preferences.visualizer_enabled();
-        if should_capture {
-            let target = self.default_output_id();
-            self.visualizer.set_sink(target.as_deref());
-        } else {
-            self.visualizer.stop();
-        }
     }
 
     fn save_preferences(&mut self) {
@@ -565,7 +435,6 @@ impl SwaraApp {
     pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.active_tab != tab {
             self.active_tab = tab;
-            self.sync_visualizer();
             cx.notify();
         }
     }
@@ -588,10 +457,6 @@ impl SwaraApp {
 
     fn show_devices(&mut self, _: &ShowDevices, _: &mut Window, cx: &mut Context<Self>) {
         self.set_tab(Tab::Devices, cx);
-    }
-
-    fn show_dsp(&mut self, _: &ShowDsp, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_tab(Tab::Dsp, cx);
     }
 
     fn show_history(&mut self, _: &ShowHistory, _: &mut Window, cx: &mut Context<Self>) {
@@ -649,41 +514,6 @@ impl SwaraApp {
         }
     }
 
-    pub fn set_visualizer_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        if self.preferences.visualizer_enabled() != enabled {
-            self.preferences.set_visualizer_enabled(enabled);
-            self.sync_visualizer();
-            self.save_preferences();
-            cx.notify();
-        }
-    }
-
-    pub fn set_audio_profile(&mut self, profile: AudioProfile, cx: &mut Context<Self>) {
-        self.preferences.apply_audio_profile(profile);
-        self.save_preferences();
-        self.sync_dsp();
-        cx.notify();
-    }
-
-    pub fn set_dsp_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        self.preferences.equalizer_mut().enabled = enabled;
-        self.preferences.effects_mut().enabled = enabled;
-        self.save_preferences();
-        self.sync_dsp();
-        cx.notify();
-    }
-
-    pub fn set_eq_band(&mut self, band: usize, gain_db: f32, cx: &mut Context<Self>) {
-        if band < EQ_BAND_COUNT {
-            self.preferences
-                .equalizer_mut()
-                .set_band_gain(band, gain_db);
-            self.save_preferences();
-            self.sync_dsp();
-            cx.notify();
-        }
-    }
-
     pub fn reset_device_memory(&mut self, cx: &mut Context<Self>) {
         self.preferences.clear_preferred_devices();
         self.history = AudioHistory::default();
@@ -708,29 +538,6 @@ impl SwaraApp {
         self.save_preferences();
         self.save_history();
         self.begin_builtin_reset();
-        cx.notify();
-    }
-
-    pub fn reset_equalizer(&mut self, cx: &mut Context<Self>) {
-        self.preferences.equalizer_mut().reset();
-        *self.preferences.effects_mut() = crate::dsp::EffectsSettings::default();
-        self.preferences.set_active_profile(AudioProfile::Flat);
-        self.save_preferences();
-        self.sync_dsp();
-        cx.notify();
-    }
-
-    pub fn set_bass_boost(&mut self, gain_db: f32, cx: &mut Context<Self>) {
-        self.preferences.effects_mut().set_bass_boost(gain_db);
-        self.save_preferences();
-        self.sync_dsp();
-        cx.notify();
-    }
-
-    pub fn set_clarity(&mut self, gain_db: f32, cx: &mut Context<Self>) {
-        self.preferences.effects_mut().set_clarity(gain_db);
-        self.save_preferences();
-        self.sync_dsp();
         cx.notify();
     }
 
@@ -760,7 +567,6 @@ impl SwaraApp {
         }
         self.audio.apply_default_device(device_id);
         self.service.set_default_device(device_id);
-        self.sync_dsp();
         cx.notify();
     }
 
@@ -829,54 +635,6 @@ impl SwaraApp {
                 self.set_default_device(&device_id, cx);
                 format!("default output: {device_id}")
             }
-            IpcCommand::ProfileSet { profile } => {
-                let Some(profile) = AudioProfile::parse(&profile) else {
-                    return format!("error: unknown profile: {profile}");
-                };
-                self.set_audio_profile(profile, cx);
-                format!("profile: {}", profile.label())
-            }
-            IpcCommand::ProfileNext => {
-                let profile = self.preferences.active_profile().next();
-                self.set_audio_profile(profile, cx);
-                format!("profile: {}", profile.label())
-            }
-            IpcCommand::DspSet { enabled } => {
-                self.set_dsp_enabled(enabled, cx);
-                format!("dsp: {}", if enabled { "on" } else { "off" })
-            }
-            IpcCommand::EqSet { band, gain_db } => {
-                if band >= EQ_BAND_COUNT {
-                    return format!("error: equalizer band out of range: {band}");
-                }
-                if !gain_db.is_finite() {
-                    return "error: invalid gain".to_string();
-                }
-                self.set_eq_band(band, gain_db, cx);
-                let gain = self
-                    .preferences
-                    .equalizer()
-                    .gain_db(band)
-                    .unwrap_or_default();
-                format!("eq band {band}: {gain:.1} dB")
-            }
-            IpcCommand::EffectsBass { gain_db } => {
-                if !gain_db.is_finite() {
-                    return "error: invalid gain".to_string();
-                }
-                self.set_bass_boost(gain_db, cx);
-                format!(
-                    "bass boost: {:.1} dB",
-                    self.preferences.effects().bass_boost_db()
-                )
-            }
-            IpcCommand::EffectsClarity { gain_db } => {
-                if !gain_db.is_finite() {
-                    return "error: invalid gain".to_string();
-                }
-                self.set_clarity(gain_db, cx);
-                format!("clarity: {:.1} dB", self.preferences.effects().clarity_db())
-            }
             IpcCommand::History => self.history_text(),
             IpcCommand::ResetDevices => {
                 self.reset_device_memory(cx);
@@ -911,9 +669,7 @@ impl SwaraApp {
         let volume = output.map(|device| device.volume * 100.0).unwrap_or(0.0);
         let muted = output.is_some_and(|device| device.muted);
         format!(
-            "profile: {} | dsp: {} | output: {} | volume: {:.0}% | muted: {} | streams: {}",
-            self.preferences.active_profile().label(),
-            if self.dsp_running() { "on" } else { "off" },
+            "output: {} | volume: {:.0}% | muted: {} | streams: {}",
             output_name,
             volume,
             muted,
@@ -1177,7 +933,6 @@ impl Render for SwaraApp {
             .on_action(cx.listener(Self::show_playback))
             .on_action(cx.listener(Self::show_recording))
             .on_action(cx.listener(Self::show_devices))
-            .on_action(cx.listener(Self::show_dsp))
             .on_action(cx.listener(Self::show_history))
             .on_action(cx.listener(Self::show_settings))
     }
